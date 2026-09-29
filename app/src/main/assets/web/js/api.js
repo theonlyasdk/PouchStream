@@ -8,6 +8,24 @@ export const Api = {
         return await res.json();
     },
 
+    async getStats() {
+        const res = await fetch('/api/stats');
+        if (!res.ok) throw new Error('Failed to fetch server statistics');
+        return await res.json();
+    },
+
+    async blockIp(ip) {
+        const res = await fetch(`/api/block_ip?ip=${encodeURIComponent(ip)}`, { method: 'POST' });
+        if (!res.ok) throw new Error('Failed to block IP');
+        return await res.json();
+    },
+
+    async unblockIp(ip) {
+        const res = await fetch(`/api/unblock_ip?ip=${encodeURIComponent(ip)}`, { method: 'POST' });
+        if (!res.ok) throw new Error('Failed to unblock IP');
+        return await res.json();
+    },
+
     async getFiles(path = '') {
         const res = await fetch(`/api/files?path=${encodeURIComponent(path)}`);
         if (!res.ok) {

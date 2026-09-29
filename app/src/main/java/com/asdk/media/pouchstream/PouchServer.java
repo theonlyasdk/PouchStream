@@ -84,6 +84,15 @@ public class PouchServer extends NanoHTTPD {
     public Response serve(IHTTPSession session) {
         Method method = session.getMethod();
         String uri = session.getUri();
+        String clientIp = session.getRemoteIpAddress();
+        String userAgent = session.getHeaders().get("user-agent");
+
+        // Session IP block check
+        if (ServerStatsManager.isIpBlocked(clientIp)) {
+            Response forbidden = errorResponse(Response.Status.FORBIDDEN, "Access blocked by server administrator");
+            addCorsHeaders(forbidden);
+            return forbidden;
+        }
 
         // Handle CORS preflight
         if (Method.OPTIONS.equals(method)) {
@@ -96,6 +105,9 @@ public class PouchServer extends NanoHTTPD {
             return unauthorizedResponse();
         }
 
+        ServerStatsManager.recordRequestStart(clientIp, userAgent, method.name(), uri);
+        long startTime = System.currentTimeMillis();
+
         try {
             if (!"/api/poll".equals(uri)) {
                 // Sanitized logging: do not include query string or sensitive details to avoid info leakage
@@ -107,6 +119,7 @@ public class PouchServer extends NanoHTTPD {
             } else {
                 response = handleStaticAssets(uri);
             }
+            wrapResponseWithStats(response, clientIp, userAgent, method.name(), uri, startTime);
             addCorsHeaders(response);
             return response;
         } catch (Exception e) {
@@ -116,8 +129,35 @@ public class PouchServer extends NanoHTTPD {
                 err.put("error", "Internal error");
             } catch (Exception ignored) {}
             Response errResponse = newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json", err.toString());
+            wrapResponseWithStats(errResponse, clientIp, userAgent, method.name(), uri, startTime);
             addCorsHeaders(errResponse);
             return errResponse;
+        }
+    }
+
+    private void wrapResponseWithStats(Response response, String ip, String userAgent,
+                                       String method, String path, long startTime) {
+        if (response == null) return;
+        InputStream origData = response.getData();
+        int statusCode = response.getStatus() != null ? response.getStatus().getRequestStatus() : 200;
+
+        if (origData != null) {
+            CountingInputStream countingStream = new CountingInputStream(origData, new CountingInputStream.ByteListener() {
+                @Override
+                public void onBytes(int count) {
+                    ServerStatsManager.recordBytesTransferred(ip, count);
+                }
+
+                @Override
+                public void onClose(long totalBytes) {
+                    long duration = Math.max(0, System.currentTimeMillis() - startTime);
+                    ServerStatsManager.recordRequestComplete(ip, userAgent, method, path, statusCode, totalBytes, duration);
+                }
+            });
+            response.setData(countingStream);
+        } else {
+            long duration = Math.max(0, System.currentTimeMillis() - startTime);
+            ServerStatsManager.recordRequestComplete(ip, userAgent, method, path, statusCode, 0, duration);
         }
     }
 
@@ -160,6 +200,36 @@ public class PouchServer extends NanoHTTPD {
                 info.put("arch", arch);
                 info.put("storage", storageHelper.getStorageStats());
                 return jsonResponse(info);
+            }
+
+            case "/api/stats": {
+                return jsonResponse(ServerStatsManager.getStatsJson());
+            }
+
+            case "/api/block_ip": {
+                if (isReadOnlyEnabled()) return readOnlyResponse();
+                String targetIp = parms.get("ip");
+                if (TextUtils.isEmpty(targetIp)) {
+                    return errorResponse(Response.Status.BAD_REQUEST, "Missing ip parameter");
+                }
+                ServerStatsManager.blockIp(targetIp);
+                JSONObject res = new JSONObject();
+                res.put("success", true);
+                res.put("blockedIp", targetIp);
+                return jsonResponse(res);
+            }
+
+            case "/api/unblock_ip": {
+                if (isReadOnlyEnabled()) return readOnlyResponse();
+                String targetIp = parms.get("ip");
+                if (TextUtils.isEmpty(targetIp)) {
+                    return errorResponse(Response.Status.BAD_REQUEST, "Missing ip parameter");
+                }
+                ServerStatsManager.unblockIp(targetIp);
+                JSONObject res = new JSONObject();
+                res.put("success", true);
+                res.put("unblockedIp", targetIp);
+                return jsonResponse(res);
             }
 
             case "/api/files": {

@@ -26,6 +26,9 @@ import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class ServerService extends Service {
 
     public static final String ACTION_START = "com.asdk.media.pouchstream.ACTION_START";
@@ -57,6 +60,7 @@ public class ServerService extends Service {
     private static volatile boolean running = false;
     private static volatile String serverUrl = "";
     private static volatile String lastError = null;
+    private static volatile List<NetworkUtils.NetworkAddress> allAddresses = new ArrayList<>();
 
     private PouchServer server;
     private StorageHelper storage;
@@ -86,6 +90,26 @@ public class ServerService extends Service {
         }
     }
 
+    public static List<NetworkUtils.NetworkAddress> getAllServerUrls() {
+        synchronized (STATE_LOCK) {
+            return new ArrayList<>(allAddresses);
+        }
+    }
+
+    public static int getServerPort() {
+        synchronized (STATE_LOCK) {
+            if (!serverUrl.isEmpty()) {
+                try {
+                    String portStr = serverUrl.substring(serverUrl.lastIndexOf(':') + 1);
+                    return Integer.parseInt(portStr);
+                } catch (Exception ignored) {}
+            }
+            return 8080;
+        }
+    }
+
+    private static Context appContext;
+
     private static void setState(boolean isRunning, String url, String error) {
         synchronized (STATE_LOCK) {
             running = isRunning;
@@ -102,11 +126,18 @@ public class ServerService extends Service {
         if (copy != null) {
             copy.onServerStateChanged(isRunning, url, error);
         }
+        if (appContext != null) {
+            PouchStreamWidgetProvider.updateAllWidgets(appContext);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                PouchStreamTileService.updateTile(appContext);
+            }
+        }
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
+        appContext = getApplicationContext();
         createNotificationChannel();
     }
 
@@ -239,7 +270,10 @@ public class ServerService extends Service {
 
         String ip = NetworkUtils.getLocalIpAddress(this);
         String preliminaryUrl = "http://" + ip + ":" + port;
-        synchronized (STATE_LOCK) { serverUrl = preliminaryUrl; }
+        synchronized (STATE_LOCK) {
+            serverUrl = preliminaryUrl;
+            allAddresses = NetworkUtils.getAllLocalIpv4Addresses();
+        }
 
         AppLogger.log("ServerService", "Starting server on " + preliminaryUrl + " (folder: " + storage.getRootName() + ")");
 
@@ -299,7 +333,10 @@ public class ServerService extends Service {
                 port = boundPort;
                 prefs.edit().putInt(KEY_PORT, port).apply();
                 String ip2 = NetworkUtils.getLocalIpAddress(this);
-                synchronized (STATE_LOCK) { serverUrl = "http://" + ip2 + ":" + port; }
+                synchronized (STATE_LOCK) {
+                    serverUrl = "http://" + ip2 + ":" + port;
+                    allAddresses = NetworkUtils.getAllLocalIpv4Addresses();
+                }
                 AppLogger.log("ServerService", "Port conflict: switched to " + port);
                 final int toastPort = port;
                 new Handler(Looper.getMainLooper()).post(() ->
@@ -319,6 +356,10 @@ public class ServerService extends Service {
             }
 
             registerNetworkCallback();
+
+            ServerStatsManager.startSession();
+            mainHandler.removeCallbacks(notificationStatsRunnable);
+            mainHandler.postDelayed(notificationStatsRunnable, 2000);
 
             notifyListener(true, getServerUrl(), null);
         } else {
@@ -344,9 +385,13 @@ public class ServerService extends Service {
         int currentPort = server.getListeningPort() > 0 ? server.getListeningPort() : prefs.getInt(KEY_PORT, 8080);
         String newUrl = "http://" + newIp + ":" + currentPort;
         String curUrl = getServerUrl();
-        if (!newUrl.equals(curUrl)) {
+        List<NetworkUtils.NetworkAddress> newAddresses = NetworkUtils.getAllLocalIpv4Addresses();
+        if (!newUrl.equals(curUrl) || addressesChanged(newAddresses)) {
             AppLogger.log("ServerService", "Network change detected: " + curUrl + " -> " + newUrl);
-            synchronized (STATE_LOCK) { serverUrl = newUrl; }
+            synchronized (STATE_LOCK) {
+                serverUrl = newUrl;
+                allAddresses = newAddresses;
+            }
 
             String folderName = storage != null ? storage.getRootName() : prefs.getString(KEY_FOLDER_NAME, "Selected Folder");
             Notification updated = buildNotification(newUrl, folderName);
@@ -358,6 +403,16 @@ public class ServerService extends Service {
             notifyListener(true, newUrl, null);
         }
     };
+
+    private static boolean addressesChanged(List<NetworkUtils.NetworkAddress> newAddresses) {
+        synchronized (STATE_LOCK) {
+            if (allAddresses.size() != newAddresses.size()) return true;
+            for (int i = 0; i < allAddresses.size(); i++) {
+                if (!allAddresses.get(i).address.equals(newAddresses.get(i).address)) return true;
+            }
+            return false;
+        }
+    }
 
     private void handleNetworkChange() {
         mainHandler.removeCallbacks(networkCheckRunnable);
@@ -435,7 +490,12 @@ public class ServerService extends Service {
         unregisterNetworkCallback();
         stopServerSilently();
         setState(false, "", null);
+        synchronized (STATE_LOCK) {
+            allAddresses = new ArrayList<>();
+        }
         AppLogger.log("ServerService", "Server stopped");
+        mainHandler.removeCallbacks(notificationStatsRunnable);
+        ServerStatsManager.reset();
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().putBoolean(KEY_WAS_RUNNING, false).apply();
         if (wasRunning) {
             notifyListener(false, "", null);
@@ -478,9 +538,32 @@ public class ServerService extends Service {
             } catch (Exception ignored) {}
         }
 
+        // Build content text with address count
+        String contentText = url;
+        int addressCount;
+        synchronized (STATE_LOCK) {
+            addressCount = allAddresses.size();
+        }
+        if (addressCount > 1) {
+            contentText = url + getString(R.string.notification_address_count, addressCount - 1);
+        }
+
+        int activeClients = ServerStatsManager.getActiveClientsCount();
+        String title;
+        if (activeClients > 0) {
+            String speed = ServerStatsManager.getGlobalTransferRateFormatted();
+            if (activeClients == 1) {
+                title = getString(R.string.notification_title_serving_one, speed);
+            } else {
+                title = getString(R.string.notification_title_serving_multiple, activeClients, speed);
+            }
+        } else {
+            title = getString(R.string.notification_title_running);
+        }
+
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle(getString(R.string.notification_title_running))
-                .setContentText(url)
+                .setContentTitle(title)
+                .setContentText(contentText)
                 .setSubText(folderName)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentIntent(contentPendingIntent)
@@ -501,9 +584,20 @@ public class ServerService extends Service {
         builder.addAction(new NotificationCompat.Action(
                 android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.notification_action_stop), stopPendingIntent));
 
-        // BigText style for full URL visibility (folder already shown in SubText header)
-        builder.setStyle(new NotificationCompat.BigTextStyle()
-                .bigText(url));
+        // BigText style for full URL visibility + all addresses
+        StringBuilder bigText = new StringBuilder();
+        bigText.append(url);
+        if (addressCount > 1) {
+            bigText.append("\n\n").append(getString(R.string.notification_other_addresses));
+            synchronized (STATE_LOCK) {
+                for (int i = 1; i < allAddresses.size(); i++) {
+                    NetworkUtils.NetworkAddress addr = allAddresses.get(i);
+                    int port = server != null && server.getListeningPort() > 0 ? server.getListeningPort() : 8080;
+                    bigText.append("\n").append(addr.getDisplayLabel()).append(":").append(port);
+                }
+            }
+        }
+        builder.setStyle(new NotificationCompat.BigTextStyle().bigText(bigText.toString()));
 
         return builder.build();
     }
@@ -524,6 +618,26 @@ public class ServerService extends Service {
             if (nm != null) {
                 nm.createNotificationChannel(channel);
             }
+        }
+    }
+
+    private final Runnable notificationStatsRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isRunning() || server == null) return;
+            updateNotificationStats();
+            mainHandler.postDelayed(this, 2000);
+        }
+    };
+
+    private void updateNotificationStats() {
+        if (!isRunning() || storage == null) return;
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            try {
+                Notification n = buildNotification(getServerUrl(), storage.getRootName());
+                nm.notify(NOTIFICATION_ID, n);
+            } catch (Exception ignored) {}
         }
     }
 

@@ -17,6 +17,8 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import androidx.transition.AutoTransition;
 import androidx.transition.TransitionManager;
 import android.view.Menu;
@@ -48,16 +50,23 @@ import com.google.android.material.appbar.MaterialToolbar;
 
 public class MainActivity extends AppCompatActivity implements ServerService.ServerListener {
 
+    public static final String ACTION_START_FROM_SHORTCUT = "com.asdk.media.pouchstream.ACTION_START_FROM_SHORTCUT";
+    public static final String ACTION_SHOW_QR_FROM_SHORTCUT = "com.asdk.media.pouchstream.ACTION_SHOW_QR_FROM_SHORTCUT";
+
     private TextView tvStatus;
     private TextView tvServerUrl;
     private TextView tvSelectedFolder;
     private TextView tvStorageCapacity;
     private LinearLayout layoutUrlContainer;
+    private LinearLayout layoutAdditionalUrls;
+    private TextView tvAdditionalUrlsToggle;
     private ViewGroup mainContent;
     private Button btnCopyUrl;
     private Button btnOpenBrowser;
     private Button btnChooseFolder;
     private Button btnToggleServer;
+
+    private boolean additionalUrlsExpanded = false;
 
     private ColorStateList defaultButtonTint;
     private SharedPreferences prefs;
@@ -88,7 +97,6 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applyFromPrefs(this);
-        ThemeHelper.applyDynamicColorsIfAvailable(this);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
@@ -110,6 +118,33 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         lastRunningState = ServerService.isRunning();
         requestNotificationPermissionIfNeeded();
         checkBatteryOptimization();
+        handleIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
+        if (intent == null || intent.getAction() == null) return;
+        String action = intent.getAction();
+        if (ACTION_START_FROM_SHORTCUT.equals(action)) {
+            if (!ServerService.isRunning()) {
+                startServerService();
+            }
+        } else if (ACTION_SHOW_QR_FROM_SHORTCUT.equals(action)) {
+            if (ServerService.isRunning()) {
+                showQrCodeDialog();
+            } else if (selectedFolderUri != null) {
+                startServerService();
+                mainHandler.postDelayed(this::showQrCodeDialog, 800);
+            } else {
+                showQrCodeDialog();
+            }
+        }
     }
 
     private void initViews() {
@@ -118,6 +153,8 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         tvSelectedFolder = findViewById(R.id.tvSelectedFolder);
         tvStorageCapacity = findViewById(R.id.tvStorageCapacity);
         layoutUrlContainer = findViewById(R.id.layoutUrlContainer);
+        layoutAdditionalUrls = findViewById(R.id.layoutAdditionalUrls);
+        tvAdditionalUrlsToggle = findViewById(R.id.tvAdditionalUrlsToggle);
         mainContent = findViewById(R.id.main_content);
         // Disable default LayoutTransition to avoid conflict with TransitionManager (trivial animateLayoutChanges toggle breaks collapse animation)
         if (mainContent != null) {
@@ -156,6 +193,19 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
                 Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 startActivity(browserIntent);
             }
+        });
+
+        // Small screen check: if screen width is less than 360dp, show "Open" instead of "Open Browser"
+        int screenWidthDp = getResources().getConfiguration().screenWidthDp;
+        btnOpenBrowser.setText(screenWidthDp < 360 ? R.string.open_short : R.string.open_browser);
+
+        // Additional URLs toggle
+        tvAdditionalUrlsToggle.setOnClickListener(v -> {
+            additionalUrlsExpanded = !additionalUrlsExpanded;
+            tvAdditionalUrlsToggle.setText(additionalUrlsExpanded
+                    ? R.string.show_fewer_addresses
+                    : R.string.show_more_addresses);
+            layoutAdditionalUrls.setVisibility(additionalUrlsExpanded ? View.VISIBLE : View.GONE);
         });
     }
 
@@ -327,9 +377,6 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         if (id == R.id.action_qrcode) {
             showQrCodeDialog();
             return true;
-        } else if (id == R.id.action_logs) {
-            startActivity(new Intent(this, LogActivity.class));
-            return true;
         } else if (id == R.id.action_settings) {
             startActivity(new Intent(this, SettingsActivity.class));
             return true;
@@ -374,13 +421,40 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             qrExecutor = null;
         }
 
+        java.util.List<NetworkUtils.NetworkAddress> addresses = ServerService.getAllServerUrls();
+        int port = ServerService.getServerPort();
         String url = ServerService.getServerUrl();
+
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_qr_code, null);
-        TextView tvUrl = dialogView.findViewById(R.id.tvQrServerUrl);
         android.widget.ProgressBar progressBar = dialogView.findViewById(R.id.qrProgressBar);
         android.widget.ImageView ivQr = dialogView.findViewById(R.id.ivQrCode);
+        Spinner spinnerAddress = dialogView.findViewById(R.id.spinnerQrAddress);
 
-        tvUrl.setText(url);
+        // Set up address selector if multiple addresses
+        final String[] selectedUrl = {url};
+        if (addresses.size() > 1) {
+            String[] addressLabels = new String[addresses.size()];
+            String[] addressUrls = new String[addresses.size()];
+            for (int i = 0; i < addresses.size(); i++) {
+                addressLabels[i] = addresses.get(i).getDisplayLabel() + ":" + port;
+                addressUrls[i] = addresses.get(i).getDisplayUrl(port);
+            }
+            ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(this,
+                    android.R.layout.simple_spinner_item, addressLabels);
+            spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            spinnerAddress.setAdapter(spinnerAdapter);
+            spinnerAddress.setVisibility(View.VISIBLE);
+            spinnerAddress.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+                @Override
+                public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                    selectedUrl[0] = addressUrls[position];
+                    regenerateQrForUrl(selectedUrl[0], dialogView, progressBar, ivQr);
+                }
+
+                @Override
+                public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            });
+        }
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_share_qr_title))
@@ -388,7 +462,7 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
                 .setPositiveButton(getString(R.string.close), null)
                 .setNeutralButton(getString(R.string.dialog_copy_link), (d, w) -> {
                     ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    ClipData clip = ClipData.newPlainText(getString(R.string.clip_label_url), url);
+                    ClipData clip = ClipData.newPlainText(getString(R.string.clip_label_url), selectedUrl[0]);
                     clipboard.setPrimaryClip(clip);
                     Toast.makeText(this, getString(R.string.toast_copied_url), Toast.LENGTH_SHORT).show();
                 })
@@ -406,6 +480,16 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
 
         qrDialog = dialog;
         dialog.show();
+
+        regenerateQrForUrl(selectedUrl[0], dialogView, progressBar, ivQr);
+    }
+
+    private void regenerateQrForUrl(String url, View dialogView, android.widget.ProgressBar progressBar, android.widget.ImageView ivQr) {
+        if (qrExecutor != null && !qrExecutor.isShutdown()) {
+            qrExecutor.shutdownNow();
+        }
+        progressBar.setVisibility(View.VISIBLE);
+        ivQr.setVisibility(View.GONE);
 
         qrExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
         qrExecutor.execute(() -> {
@@ -512,6 +596,7 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             boolean wasVisible = layoutUrlContainer.getVisibility() == View.VISIBLE;
             tvStatus.setText(getString(R.string.server_running));
             tvServerUrl.setText(url);
+            updateAdditionalUrls();
             btnToggleServer.setText(getString(R.string.stop_server));
             btnToggleServer.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#C62828")));
             btnChooseFolder.setEnabled(false);
@@ -673,6 +758,50 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             doUpdate.run();
         } else {
             runOnUiThread(doUpdate);
+        }
+    }
+
+    private void updateAdditionalUrls() {
+        java.util.List<NetworkUtils.NetworkAddress> addresses = ServerService.getAllServerUrls();
+        int port = ServerService.getServerPort();
+
+        if (addresses.size() <= 1) {
+            tvAdditionalUrlsToggle.setVisibility(View.GONE);
+            layoutAdditionalUrls.removeAllViews();
+            layoutAdditionalUrls.setVisibility(View.GONE);
+            additionalUrlsExpanded = false;
+            return;
+        }
+
+        tvAdditionalUrlsToggle.setVisibility(View.VISIBLE);
+        layoutAdditionalUrls.removeAllViews();
+
+        for (int i = 1; i < addresses.size(); i++) {
+            NetworkUtils.NetworkAddress addr = addresses.get(i);
+            TextView tv = new TextView(this);
+            tv.setText(addr.getDisplayLabel() + ":" + port);
+            tv.setTextSize(14);
+            tv.setTextColor(getResources().getColor(android.R.color.white, getTheme()));
+            tv.setBackgroundColor(Color.parseColor("#333333"));
+            tv.setPadding(24, 12, 24, 12);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = 4;
+            tv.setLayoutParams(lp);
+            tv.setClickable(true);
+            tv.setFocusable(true);
+            tv.setOnClickListener(v -> {
+                String fullUrl = addr.getDisplayUrl(port);
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                ClipData clip = ClipData.newPlainText(getString(R.string.clip_label_url), fullUrl);
+                clipboard.setPrimaryClip(clip);
+                Toast.makeText(this, getString(R.string.toast_copied_url), Toast.LENGTH_SHORT).show();
+            });
+            layoutAdditionalUrls.addView(tv);
+        }
+
+        if (!additionalUrlsExpanded) {
+            layoutAdditionalUrls.setVisibility(View.GONE);
         }
     }
 

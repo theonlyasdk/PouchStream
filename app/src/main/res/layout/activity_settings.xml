@@ -116,7 +116,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="8dp"
-                android:background="?android:attr/listDivider" />
+                android:background="@color/divider_color" />
 
             <!-- SECTION 1: SERVER CONFIGURATION -->
             <TextView
@@ -197,7 +197,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="8dp"
-                android:background="?android:attr/listDivider" />
+                android:background="@color/divider_color" />
 
             <!-- SECTION 2: STORAGE -->
             <TextView
@@ -247,7 +247,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginVertical="8dp"
-                android:background="?android:attr/listDivider" />
+                android:background="@color/divider_color" />
 
             <!-- SECTION 3: SYSTEM & DIAGNOSTICS -->
             <TextView
@@ -457,6 +457,56 @@
                     android:text="@string/settings_battery_optimization"
                     android:textColor="?android:textColorSecondary"
                     android:textSize="14sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="8dp"
+                android:background="@color/divider_color" />
+
+            <!-- SECTION 4: DEBUG & DIAGNOSTICS -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.05"
+                android:paddingHorizontal="16dp"
+                android:paddingTop="12dp"
+                android:paddingBottom="8dp"
+                android:text="@string/settings_section_debug"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <!-- Setting: Server Statistics -->
+            <LinearLayout
+                android:id="@+id/pref_stats"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minHeight="68dp"
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_statistics"
+                    android:textColor="?android:textColorPrimary"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/settings_statistics_summary"
+                    android:textColor="?android:textColorSecondary"
+                    android:textSize="14sp" />
+
             </LinearLayout>
 
             <!-- Setting: View Server Logs -->

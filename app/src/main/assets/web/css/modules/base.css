@@ -1,0 +1,257 @@
+/* PouchStream OLED High-Density Enterprise Styles */
+/* Fonts loaded via local /fonts/fonts.css */
+
+[data-bs-theme="dark"] {
+    --bs-body-bg: #000000;
+    --bs-body-bg-rgb: 0, 0, 0;
+    --bs-body-color: #d1d5db;
+    --bs-body-font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    --bs-tertiary-bg: #030303;
+    --bs-tertiary-bg-rgb: 3, 3, 3;
+    --bs-secondary-bg: #070707;
+    --bs-secondary-bg-rgb: 7, 7, 7;
+    --bs-border-color: #495057;
+    --bs-border-color-translucent: #495057;
+}
+
+/* OLED true-black base */
+body,
+.portal-wrapper,
+.portal-sidebar,
+.portal-main,
+.portal-workspace,
+.table {
+    background-color: #000000 !important;
+}
+
+body {
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif !important;
+    font-size: 0.875rem;
+    color: var(--bs-body-color);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+button, input, select, textarea, .modal, .dropdown-menu, .portal-context-menu {
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif !important;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.cursor-pointer,
+.dropdown-toggle,
+select.form-select,
+.btn {
+    cursor: pointer;
+}
+
+/* Fixed Layout Architecture */
+.portal-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.portal-topbar {
+    height: 48px;
+    flex-shrink: 0;
+    border-bottom: 1px solid #495057 !important;
+    background-color: #060606 !important;
+}
+
+.portal-brand-icon {
+    display: inline-block;
+    vertical-align: middle;
+    color: #e5e7eb;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.15s ease;
+    flex-shrink: 0;
+    transform: translateY(-0.1rem);
+}
+
+.portal-brand-icon:hover {
+    color: #ffffff;
+}
+
+.portal-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+}
+
+.portal-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    border-right: 1px solid #495057 !important;
+    background-color: #030303 !important;
+    overflow-y: auto;
+    transition: width 0.24s cubic-bezier(0.4, 0, 0.2, 1), transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), padding 0.24s ease;
+    will-change: width, transform;
+}
+
+.portal-sidebar.collapsed {
+    width: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    border-right: none !important;
+    overflow: hidden !important;
+    transform: translateX(-100%);
+    visibility: hidden;
+}
+
+.portal-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: #000000 !important;
+    min-width: 0;
+}
+
+/* Unified Breadcrumbs & Operations Bar (Only bar beneath topbar) */
+.portal-toolbar {
+    height: 42px;
+    border-bottom: 1px solid #495057 !important;
+    background-color: #070707 !important;
+    flex-shrink: 0;
+}
+
+.portal-workspace {
+    flex: 1;
+    overflow-y: auto;
+}
+
+/* Flush Header & Toolbar Rectangle Buttons (100% height, no border-radius, zero gap) */
+.portal-header-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 0 1.15rem;
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: #e5e7eb;
+    background-color: transparent;
+    border: none;
+    border-radius: 0 !important;
+    margin: 0;
+    text-decoration: none;
+    cursor: pointer;
+    transition: none !important;
+    gap: 0.5rem;
+    line-height: 1;
+}
+
+/* Narrower hamburger (sidebar toggle) button */
+#btnToggleSidebar {
+    padding-left: 0.6rem;
+    padding-right: 0.6rem;
+}
+
+/* Instant Color Inversion on Hover (no transition) */
+.portal-header-btn:hover {
+    background-color: #e5e7eb !important;
+    color: #000000 !important;
+}
+
+.portal-header-btn:active {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+}
+
+.portal-header-btn.portal-header-btn-primary {
+    background-color: #0d6efd;
+    color: #ffffff;
+}
+
+.portal-header-btn.portal-header-btn-primary:hover {
+    background-color: #ffffff !important;
+    color: #0d6efd !important;
+}
+
+.portal-header-btn.portal-header-btn-primary:active {
+    background-color: #e5e7eb !important;
+    color: #0b5ed7 !important;
+}
+
+/* Centered ion-icons with clean symmetric alignment */
+.portal-header-btn ion-icon {
+    font-size: 1.2rem;
+    margin: 0 !important;
+    padding: 0 !important;
+    vertical-align: middle;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Flush URL input in Topbar */
+.topbar-url-flush-container {
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+    background-color: #030303;
+    border-left: 1px solid #495057;
+}
+
+.topbar-url-flush-input {
+    height: 100%;
+    width: 220px;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    color: #e5e7eb;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    padding: 0 0.85rem;
+    text-align: center;
+}
+
+/* Flush Search Filter in Toolbar (Expands width smoothly on focus/active) */
+.filter-flush-container {
+    height: 100%;
+    display: flex;
+    align-items: stretch;
+    background-color: #050505;
+}
+
+.filter-icon-addon {
+    padding-left: 0.85rem;
+    padding-right: 0.4rem;
+    background: transparent !important;
+    border: none !important;
+    font-size: 1.05rem;
+}
+
+.filter-flush-input {
+    height: 100%;
+    width: 170px;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+    color: #e5e7eb;
+    font-size: 0.8125rem;
+    padding: 0 0.75rem 0 0;
+    transition: width 0.22s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.filter-flush-input:focus {
+    width: 260px;
+}
+
+.filter-flush-input::placeholder {
+    color: #6b7280;
+}
+

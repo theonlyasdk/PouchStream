@@ -129,18 +129,18 @@ export const UI = {
 
         list.innerHTML = '';
 
-        // Root crumb
+        // Root crumb - icon removed for clean vertical alignment
         const rootLi = document.createElement('li');
         rootLi.className = 'breadcrumb-item';
         if (!State.currentPath) {
             rootLi.className += ' active';
             rootLi.setAttribute('aria-current', 'page');
-            rootLi.innerHTML = `<ion-icon name="folder" class="me-1"></ion-icon>${this.escapeHtml(State.rootFolderName)}`;
+            rootLi.textContent = State.rootFolderName;
         } else {
             const rootA = document.createElement('a');
             rootA.href = '#';
             rootA.className = 'text-decoration-none';
-            rootA.innerHTML = `<ion-icon name="folder" class="me-1"></ion-icon>${this.escapeHtml(State.rootFolderName)}`;
+            rootA.textContent = State.rootFolderName;
             rootA.addEventListener('click', (e) => {
                 e.preventDefault();
                 onNavigate('');
@@ -161,14 +161,14 @@ export const UI = {
                 if (i === segments.length - 1) {
                     li.className += ' active text-truncate';
                     li.setAttribute('aria-current', 'page');
-                    li.innerHTML = `<ion-icon name="folder" class="me-1"></ion-icon>${this.escapeHtml(seg)}`;
+                    li.textContent = seg;
                     li.style.maxWidth = '220px';
                 } else {
                     const navPath = accum;
                     const a = document.createElement('a');
                     a.href = '#';
                     a.className = 'text-decoration-none';
-                    a.innerHTML = `<ion-icon name="folder" class="me-1"></ion-icon>${this.escapeHtml(seg)}`;
+                    a.textContent = seg;
                     a.addEventListener('click', (e) => {
                         e.preventDefault();
                         onNavigate(navPath);
@@ -210,14 +210,14 @@ export const UI = {
         if (!tbody) return;
 
         this.updateSortIndicators();
-        // update header select-all checkbox
+        // update header select-all checkbox - rigid: only visible when >=1 selected
         const chkAll = document.getElementById('chkSelectAll');
         if (chkAll) {
             const allPaths = State.getFilteredItems().map(i => i.path);
             const selCount = allPaths.filter(p => State.selectedPaths.has(p)).length;
             chkAll.checked = allPaths.length > 0 && selCount === allPaths.length;
             chkAll.indeterminate = selCount > 0 && selCount < allPaths.length;
-            chkAll.style.visibility = State.selectedPaths.size > 1 ? 'visible' : 'hidden';
+            chkAll.style.visibility = State.selectedPaths.size > 0 ? 'visible' : 'hidden';
         }
 
         const items = State.getFilteredItems();
@@ -293,13 +293,13 @@ export const UI = {
 
             const isFav = State.isFavorite(item.path);
             tr.innerHTML = `
-                <td class="text-center p-0" style="width:36px; vertical-align:middle; cursor:pointer;" data-icon-cell>
+                <td class="text-center p-0" style="width:36px; vertical-align:middle; cursor:pointer; padding-left:5.5px !important; padding-right:0 !important;" data-icon-cell>
                     <div style="width:22px; height:22px; display:flex; align-items:center; justify-content:center; margin:0 auto;">
                         <ion-icon name="${iconName}" class="row-icon" style="color: ${iconColor}; font-size: 1.15rem; display:${isSelected ? 'none' : 'block'}; line-height:1;"></ion-icon>
                         <input type="checkbox" class="form-check-input row-chk m-0" data-path="${this.escapeHtml(item.path)}" ${isSelected ? 'checked' : ''} style="display:${isSelected ? 'block' : 'none'}; cursor:pointer; width:16px; height:16px; margin:0;">
                     </div>
                 </td>
-                <td class="text-truncate" style="max-width: 320px; padding-left:11px !important;" title="${this.escapeHtml(item.name)}" data-name-cell>
+                <td class="text-truncate" style="max-width: 320px; padding-left:5.5px !important;" title="${this.escapeHtml(item.name)}" data-name-cell>
                     <span class="fw-bold text-body file-name-label">${this.escapeHtml(item.name)}</span>
                     <button type="button" class="btn btn-sm p-0 border-0 bg-transparent ms-2 star-btn ${isFav ? 'is-fav' : ''}" data-star-path="${this.escapeHtml(item.path)}" title="${isFav ? 'Unstar' : 'Star'}">
                         <ion-icon name="${isFav ? 'star' : 'star-outline'}" style="color:${isFav ? '#facc15' : '#6b7280'}; font-size:1rem;"></ion-icon>
@@ -360,28 +360,15 @@ export const UI = {
                 </td>
             `;
 
-            // Single click selects item (or opens folders directly when double-click nav is off); double click opens item
+            // Rigid checkbox system: row click NEVER changes selection
+            // Selection only via icon/checkbox. Single click on folder still navigates if double-click nav is off.
             tr.addEventListener('click', (e) => {
-                if (e.target.closest('.inline-rename-input') || e.target.closest('.table-action-group')) return;
+                if (e.target.closest('.inline-rename-input') || e.target.closest('.table-action-group') || e.target.closest('[data-icon-cell]')) return;
 
                 if (item.isDirectory && !UI.isDoubleClickNav()) {
                     onNavigate(item.path);
-                    return;
                 }
-
-                if (e.ctrlKey || e.metaKey) {
-                    if (State.selectedPaths.has(item.path)) {
-                        State.selectedPaths.delete(item.path);
-                    } else {
-                        State.selectedPaths.add(item.path);
-                    }
-                } else if (e.shiftKey) {
-                    State.selectedPaths.add(item.path);
-                } else {
-                    State.selectedPaths.clear();
-                    State.selectedPaths.add(item.path);
-                }
-                UI.updateSelectionUI();
+                // For files and for rigid mode: do NOT touch State.selectedPaths
             });
 
             // Double click opens item
@@ -493,13 +480,37 @@ export const UI = {
                     State.pushRecent(item);
                     const nowFav = State.isFavorite(item.path);
                     starBtn.classList.toggle('is-fav', nowFav);
-                    starBtn.innerHTML = `<ion-icon name="${nowFav ? 'star' : 'star-outline'}" style="color:${nowFav ? '#facc15' : '#6b7280'}; font-size:1rem;"></ion-icon>`;
+                    // build inner with ring for burst
+                    starBtn.innerHTML = `<span class="fav-ring"></span><ion-icon name="${nowFav ? 'star' : 'star-outline'}" style="color:${nowFav ? '#facc15' : '#6b7280'}; font-size:1rem;"></ion-icon>`;
                     starBtn.title = nowFav ? 'Unstar' : 'Star';
-                    // pop effect
-                    starBtn.classList.remove('fav-pop');
-                    void starBtn.offsetWidth;
-                    starBtn.classList.add('fav-pop');
-                    setTimeout(() => starBtn.classList.remove('fav-pop'), 400);
+                    // particle burst + pop only when favouriting
+                    if (nowFav) {
+                        const rect = starBtn.getBoundingClientRect();
+                        const particles = 10;
+                        for (let i = 0; i < particles; i++) {
+                            const p = document.createElement('span');
+                            p.className = 'star-particle' + (i % 2 ? ' alt' : '');
+                            const angle = (i / particles) * Math.PI * 2;
+                            const dist = 14 + Math.random() * 10;
+                            const tx = Math.cos(angle) * dist;
+                            const ty = Math.sin(angle) * dist;
+                            p.style.setProperty('--tx', tx + 'px');
+                            p.style.setProperty('--ty', ty + 'px');
+                            // stagger slightly
+                            p.style.animationDelay = (i * 0.02) + 's';
+                            starBtn.appendChild(p);
+                            setTimeout(() => p.remove(), 700);
+                        }
+                        starBtn.classList.remove('fav-pop', 'fav-unpop');
+                        void starBtn.offsetWidth;
+                        starBtn.classList.add('fav-pop');
+                        setTimeout(() => starBtn.classList.remove('fav-pop'), 500);
+                    } else {
+                        starBtn.classList.remove('fav-pop', 'fav-unpop');
+                        void starBtn.offsetWidth;
+                        starBtn.classList.add('fav-unpop');
+                        setTimeout(() => starBtn.classList.remove('fav-unpop'), 260);
+                    }
                     UI.showToast(nowFav ? 'Starred' : 'Unstarred', item.name, nowFav ? 'success' : 'secondary');
                     if (State.activeCategory === 'favorites' && !nowFav) {
                         setTimeout(() => UI.renderTable(onNavigate, onPlay, onEdit, onPreviewImage, onDelete, onRename, onContextMenu, onPlayAudio, onPreviewPdf), 120);

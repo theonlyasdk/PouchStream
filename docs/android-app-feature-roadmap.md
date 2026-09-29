@@ -28,7 +28,7 @@ Effort key: `S` = <1 day, `M` = 2–4 days, `L` = 1+ week.
 
 ## 2. P0 — Connect & Stay Connected (do these first)
 
-### A1. Show ALL Reachable URLs + Smart Best-Pick (M)
+### A1. Show ALL Reachable URLs + Smart Best-Pick (M) ✅ DONE
 - **Problem:** `NetworkUtils.getLocalIpAddress()` returns one IP. On phones with Wi-Fi + hotspot
   + VPN active, it can pick an unroutable `rmnet`/`tun0` address. User types it on PC, nothing loads.
 - **Proposal:**
@@ -59,7 +59,7 @@ Effort key: `S` = <1 day, `M` = 2–4 days, `L` = 1+ week.
     intent to hotspot settings — direct enable isn't allowed for 3rd-party apps, so deep-link it).
 - **Value:** true "home media server" behavior.
 
-### A4. Quick Settings Tile + Home Widget + Shortcut (M)
+### A4. Quick Settings Tile + Home Widget + Shortcut (M) — ✅ Completed
 - **Proposal:**
   - `TileService` ("PouchStream") — tap toggles server, tile subtitle shows port/state.
   - 1x1 / 2x1 widget — status dot, URL, Start/Stop button, tap-to-copy.

@@ -21,9 +21,12 @@
     <string name="server_starting">Starting</string>
     <string name="server_stopping">Stopping</string>
     <string name="web_access_url">Web Access URL</string>
+    <string name="show_more_addresses">Show more addresses</string>
+    <string name="show_fewer_addresses">Show fewer addresses</string>
     <string name="url_placeholder">http://—:8080</string>
     <string name="copy_url">Copy URL</string>
     <string name="open_browser">Open Browser</string>
+    <string name="open_short">Open</string>
     <string name="shared_folder">Shared Folder</string>
     <string name="no_folder_selected">No folder selected</string>
     <string name="select_folder">Select Folder</string>
@@ -125,6 +128,7 @@
     <string name="settings_battery_unrestricted">Unrestricted — server stays alive in background</string>
     <string name="settings_battery_optimized">Optimized — tap to allow unrestricted</string>
     <string name="settings_battery_not_required">Not required on this Android version</string>
+    <string name="settings_section_debug">DEBUG</string>
     <string name="settings_server_logs">Server Logs</string>
     <string name="settings_server_logs_summary">View recent activity and errors</string>
     <string name="settings_clear_cache">Clear cache &amp; logs</string>
@@ -176,6 +180,23 @@
     <string name="notification_title_running">Server is running</string>
     <string name="notification_action_open_browser">Open Browser</string>
     <string name="notification_action_stop">Stop</string>
+    <string name="notification_address_count"> (+%1$d more)</string>
+    <string name="notification_other_addresses">Other addresses:</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="tile_label">PouchStream</string>
+    <string name="tile_state_active">Port %1$d</string>
+    <string name="tile_state_inactive">Stopped</string>
+
+    <!-- App Widget -->
+    <string name="widget_name">PouchStream</string>
+    <string name="widget_title">PouchStream</string>
+
+    <!-- Launcher Shortcuts -->
+    <string name="shortcut_start_server_short">Start Server</string>
+    <string name="shortcut_start_server_long">Start PouchStream Server</string>
+    <string name="shortcut_show_qr_short">Show QR</string>
+    <string name="shortcut_show_qr_long">Share Server QR Code</string>
 
     <!-- Misc formats -->
     <string name="format_bytes_b">%1$d B</string>
@@ -183,4 +204,38 @@
     <string name="format_bytes_mb">%1$.1f MB</string>
     <string name="format_storage_bytes">%1$.1f %2$s</string>
     <string name="bytes_zero">0 B</string>
+
+    <!-- Statistics & Clients -->
+    <string name="settings_statistics">Statistics</string>
+    <string name="settings_statistics_summary">Monitor connected clients, live speeds, and data served</string>
+    <string name="stats_title">Statistics</string>
+    <string name="stats_server_status_running">Server is running</string>
+    <string name="stats_server_status_stopped">Server is stopped</string>
+    <string name="stats_uptime">Running for %1$s</string>
+    <string name="stats_metric_clients">Active Clients</string>
+    <string name="stats_metric_clients_sub">%1$d total seen</string>
+    <string name="stats_metric_speed">Live Speed</string>
+    <string name="stats_metric_speed_sub">Upload rate</string>
+    <string name="stats_metric_data">Data Served</string>
+    <string name="stats_metric_data_sub">This session</string>
+    <string name="stats_metric_requests">Requests</string>
+    <string name="stats_metric_requests_sub">Total calls</string>
+    <string name="stats_section_clients">Connected Clients</string>
+    <string name="stats_section_blocked">Blocked IPs (Session)</string>
+    <string name="stats_section_requests">Recent Requests (Last 100)</string>
+    <string name="stats_no_clients">No clients connected yet.\nOpen the web portal on this Wi-Fi network to start streaming.</string>
+    <string name="stats_no_requests">No requests recorded yet.</string>
+    <string name="stats_client_metrics">Speed: %1$s • Total: %2$s • %3$d req</string>
+    <string name="stats_client_active_now">Active just now</string>
+    <string name="stats_client_active_ago">%1$ds ago</string>
+    <string name="stats_btn_block">Block IP</string>
+    <string name="stats_btn_unblock">Unblock</string>
+    <string name="stats_dialog_block_title">Block IP for Session?</string>
+    <string name="stats_dialog_block_message">Block %1$s from accessing PouchStream for this session?\n\nAny active streams will be immediately rejected with 403 Forbidden.</string>
+    <string name="stats_toast_ip_blocked">IP %1$s blocked</string>
+    <string name="stats_toast_ip_unblocked">IP %1$s unblocked</string>
+    <string name="menu_clients_stats">Clients &amp; Stats</string>
+    <string name="notification_title_serving_one">Serving 1 client • %1$s</string>
+    <string name="notification_title_serving_multiple">Serving %1$d clients • %2$s</string>
+    <string name="action_refresh">Refresh</string>
 </resources>

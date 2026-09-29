@@ -1,0 +1,527 @@
+/* Inline Curtain Popover / Box & Dropdowns (Curtain fall effect animation, zero border-radius) */
+.inline-curtain-container {
+    position: relative;
+    display: inline-block;
+}
+
+.inline-curtain-box {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 1050;
+    width: 250px;
+    background-color: #0a0a0a;
+    border: 1px solid #495057;
+    border-radius: 0 !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.8);
+    overflow: hidden;
+    transform-origin: top center;
+    animation: curtainOpen 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.curtain-header {
+    background-color: #070707;
+    border-bottom: 1px solid #495057 !important;
+    user-select: none;
+}
+
+.curtain-flush-input {
+    width: 100%;
+    display: block;
+    background-color: #000000 !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.8125rem;
+    outline: none !important;
+    box-shadow: none !important;
+    box-sizing: border-box;
+}
+
+.curtain-flush-input::placeholder {
+    color: #6b7280;
+}
+
+.curtain-btn-group {
+    display: flex;
+    align-items: stretch;
+    height: 34px;
+    border-top: 1px solid #495057 !important;
+    background-color: #070707;
+}
+
+.curtain-action-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    background: transparent;
+    color: #e5e7eb;
+    border: none;
+    border-radius: 0 !important;
+    padding: 0;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: none !important;
+    text-decoration: none;
+}
+
+.curtain-action-btn:first-child {
+    border-right: 1px solid #495057 !important;
+}
+
+.curtain-action-btn:hover {
+    background-color: #e5e7eb !important;
+    color: #000000 !important;
+}
+
+.curtain-action-btn:active {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+}
+
+.curtain-action-btn.curtain-action-btn-primary {
+    background-color: #0d6efd;
+    color: #ffffff;
+}
+
+.curtain-action-btn.curtain-action-btn-primary:hover {
+    background-color: #ffffff !important;
+    color: #0d6efd !important;
+}
+
+.curtain-action-btn.curtain-action-btn-primary:active {
+    background-color: #e5e7eb !important;
+    color: #0b5ed7 !important;
+}
+
+.inline-curtain-box.closing {
+    animation: curtainClose 0.16s cubic-bezier(0.7, 0, 0.84, 0) forwards;
+}
+
+/* Bootstrap Dropdown Menus: Zero Border Radius & Curtain Fall Animation */
+.dropdown-menu {
+    border-radius: 0 !important;
+    transform-origin: top center;
+    top: 100% !important;
+    margin-top: 0 !important;
+}
+
+.dropdown-menu.show {
+    animation: curtainOpen 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Dismiss / Closing 100ms Linear Fade Out for Dropdowns & Context Menus */
+.dropdown-menu.closing,
+.inline-curtain-box.closing,
+.portal-context-menu.closing {
+    animation: menuFadeOutLinear 0.1s linear forwards !important;
+    pointer-events: none;
+}
+
+/* Dropup Menus & Upward Curtain Animation */
+.dropup .dropdown-menu {
+    top: auto !important;
+    bottom: 100% !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    transform-origin: bottom center !important;
+}
+
+.dropup .dropdown-menu.show {
+    animation: curtainOpenUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+@keyframes curtainOpenUp {
+    0% {
+        opacity: 0;
+        transform: scaleY(0.1) translateY(8px);
+    }
+    100% {
+        opacity: 1;
+        transform: scaleY(1) translateY(0);
+    }
+}
+
+@keyframes curtainOpen {
+    0% {
+        opacity: 0;
+        transform: scaleY(0.1) translateY(-8px);
+    }
+    100% {
+        opacity: 1;
+        transform: scaleY(1) translateY(0);
+    }
+}
+
+@keyframes curtainClose {
+    0% {
+        opacity: 1;
+        transform: scaleY(1) translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: scaleY(0.1) translateY(-8px);
+    }
+}
+
+/* 100ms Linear Fade Out on Dismiss */
+@keyframes menuFadeOutLinear {
+    0% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+/* Custom Context Menu: Zero Border Radius, Curtain Fall Animation, Consistent Item Padding & Color Inversion */
+.portal-context-menu {
+    position: fixed;
+    z-index: 1090;
+    min-width: 180px;
+    background-color: #0a0a0a;
+    border: 1px solid #495057;
+    border-radius: 0 !important;
+    padding: 0;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.9);
+    transform-origin: top left;
+    animation: curtainOpen 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Minimal Dropzone for Upload Dialog */
+.upload-dropzone {
+    border: 2px dashed #495057;
+    border-radius: 0 !important;
+    padding: 2rem 1.5rem;
+    text-align: center;
+    background-color: #050505;
+    cursor: pointer;
+    transition: none !important;
+}
+
+.upload-dropzone:hover,
+.upload-dropzone.drag-active {
+    border-color: #0d6efd;
+    background-color: #080c14;
+}
+
+.portal-context-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #e5e7eb;
+    text-decoration: none;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    border-radius: 0 !important;
+    width: 100%;
+    text-align: left;
+    transition: none !important;
+    line-height: 1;
+}
+
+.portal-context-menu-item ion-icon {
+    font-size: 1.1rem;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex-shrink: 0;
+}
+
+/* Context Menu Hover Inversions */
+.portal-context-menu-item:hover {
+    background-color: #e5e7eb !important;
+    color: #000000 !important;
+}
+
+.portal-context-menu-item.text-danger {
+    color: #ef4444 !important;
+}
+
+.portal-context-menu-item.text-danger:hover {
+    background-color: #ef4444 !important;
+    color: #ffffff !important;
+}
+
+.portal-context-menu-divider {
+    height: 1px;
+    background-color: #495057;
+    margin: 0;
+}
+
+/* Sidebar Links */
+/* Sidebar Links (Flush rectangular design, zero radius, matching system typography) */
+.sidebar-link {
+    display: flex;
+    align-items: center;
+    padding: 0.6rem 0.85rem;
+    color: #9ca3af;
+    text-decoration: none;
+    border-radius: 0 !important;
+    border: none;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.sidebar-link:hover {
+    background-color: #141414;
+    color: #ffffff;
+}
+
+.sidebar-link.active {
+    background-color: #0d6efd !important;
+    color: #ffffff !important;
+    font-weight: 600;
+}
+
+.sidebar-link.active ion-icon {
+    color: #ffffff !important;
+}
+
+.sidebar-link ion-icon {
+    font-size: 1.25rem;
+    margin-right: 0.75rem;
+    flex-shrink: 0;
+}
+
+/* Ensure filter and combined URL input groups match button height (31px) */
+.filter-input-group,
+.combined-url-group {
+    height: 31px;
+}
+
+.filter-input-group .input-group-text,
+.combined-url-group .input-group-text {
+    background-color: #000000 !important;
+    border-color: #495057 !important;
+    color: #9ca3af;
+    border-radius: 0 !important;
+    font-size: 0.8125rem;
+}
+
+.filter-input-group .form-control,
+.combined-url-group .form-control {
+    border-color: #495057 !important;
+    font-size: 0.8125rem;
+    border-radius: 0 !important;
+}
+
+.topbar-server-url-badge {
+    background-color: #000000;
+    border: 1px solid #495057;
+    border-radius: 0 !important;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0.35rem 0.75rem;
+    user-select: text;
+    letter-spacing: 0.02em;
+}
+
+.combined-url-group .btn {
+    height: 31px;
+    display: inline-flex;
+    align-items: center;
+}
+
+ion-icon {
+    vertical-align: middle !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1 !important;
+    position: relative;
+    top: -0.5px;
+}
+
+/* Ionicons SVG styling - required for outline icons like reload/refresh to render with correct stroke */
+.ionicon { fill: currentColor; stroke: currentColor; }
+.ionicon-fill-none { fill: none !important; stroke: currentColor !important; }
+.ionicon-stroke-width { stroke-width: 32px !important; stroke-linecap: round; stroke-linejoin: round; }
+ion-icon svg { width: 1em; height: 1em; display: block; }
+
+.spin-icon {
+    animation: spinRotate 0.8s linear infinite;
+}
+
+@keyframes spinRotate {
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* Flush Box Toast Notifications with Linear Vertical Slide In / Out (Inside Content Area, Above Statusbar) */
+.toast-container-fixed {
+    position: fixed;
+    bottom: 32px !important;
+    right: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;
+}
+
+.toast-container-fixed .toast {
+    pointer-events: auto;
+    border-radius: 0 !important;
+    background-color: #0a0a0a !important;
+    border: 1px solid #495057 !important;
+    border-right: none !important;
+    border-bottom: 1px solid #495057 !important;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.9) !important;
+    color: #ffffff !important;
+    min-width: 280px;
+    max-width: 420px;
+    margin: 0 !important;
+}
+
+.toast-container-fixed .toast.show {
+    animation: toastSlideInBottom 0.2s linear forwards !important;
+}
+
+.toast-container-fixed .toast.toast-slide-out {
+    animation: toastSlideOutBottom 0.2s linear forwards !important;
+}
+
+.toast-container-fixed .toast .btn-close {
+    border-radius: 0 !important;
+    opacity: 0.75;
+    filter: invert(1);
+    transition: opacity 0.1s linear;
+}
+
+.toast-container-fixed .toast .btn-close:hover {
+    opacity: 1;
+}
+
+@keyframes toastSlideInBottom {
+    0% {
+        transform: translateY(100%);
+        opacity: 0;
+    }
+    100% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+}
+
+@keyframes toastSlideOutBottom {
+    0% {
+        transform: translateY(0);
+        opacity: 1;
+    }
+    100% {
+        transform: translateY(100%);
+        opacity: 0;
+    }
+}
+
+/* Modals: Zero Corner Radius & Scale Open/Close Animations */
+.modal-content {
+    border-radius: 0 !important;
+    background-color: #0a0a0a !important;
+    border: 1px solid #495057 !important;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.9) !important;
+}
+
+.modal.fade .modal-dialog {
+    transform: scale(0);
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+    transform-origin: center center;
+}
+
+.modal.show .modal-dialog {
+    transform: scale(1) !important;
+}
+
+.modal.fade.modal-closing .modal-dialog {
+    transform: scale(0) !important;
+    transition: transform 0.16s ease-in !important;
+}
+
+.modal-header {
+    background-color: #070707;
+    border-bottom: 1px solid #495057 !important;
+}
+
+.modal-footer {
+    background-color: #070707;
+    border-top: 1px solid #495057 !important;
+}
+
+.btn-close {
+    border-radius: 0 !important;
+}
+
+/* Centered Flush Equal-Width Modal Buttons */
+.modal-footer-flush {
+    display: flex;
+    align-items: stretch;
+    height: 40px;
+    background-color: #070707;
+    padding: 0;
+    margin: 0;
+    border-top: 1px solid #495057 !important;
+}
+
+.modal-flush-btn {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    background-color: transparent;
+    color: #e5e7eb;
+    border: none;
+    border-radius: 0 !important;
+    padding: 0;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: none !important;
+    text-decoration: none;
+}
+
+.modal-flush-btn:not(:first-child) {
+    border-left: 1px solid #495057 !important;
+}
+
+.modal-flush-btn:hover {
+    background-color: #e5e7eb !important;
+    color: #000000 !important;
+}
+
+.modal-flush-btn:active {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+}
+
+.modal-flush-btn.modal-flush-btn-primary {
+    background-color: #0d6efd;
+    color: #ffffff;
+}
+
+.modal-flush-btn.modal-flush-btn-primary:hover {
+    background-color: #ffffff !important;
+    color: #0d6efd !important;
+}
+
+.modal-flush-btn.modal-flush-btn-primary:active {
+    background-color: #e5e7eb !important;
+    color: #0b5ed7 !important;
+}
+

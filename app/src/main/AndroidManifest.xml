@@ -29,6 +29,9 @@
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -40,6 +43,16 @@
             android:name=".LogActivity"
             android:exported="false"
             android:label="Server Logs" />
+
+        <activity
+            android:name=".StatisticsActivity"
+            android:exported="false"
+            android:label="@string/stats_title" />
+
+        <activity
+            android:name=".ClientsActivity"
+            android:exported="false"
+            android:label="@string/stats_title" />
 
         <!-- Android 14+ foregroundServiceType declaration:
              dataSync = user-initiated file/media transfer, requires FOREGROUND_SERVICE_DATA_SYNC permission.
@@ -61,6 +74,32 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
+        </receiver>
+
+        <!-- Quick Settings Tile (API 24+) -->
+        <service
+            android:name=".PouchStreamTileService"
+            android:icon="@drawable/ic_tile_active"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home Screen Widget -->
+        <receiver
+            android:name=".PouchStreamWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.asdk.media.pouchstream.ACTION_WIDGET_TOGGLE" />
+                <action android:name="com.asdk.media.pouchstream.ACTION_WIDGET_COPY_URL" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pouchstream_info" />
         </receiver>
     </application>
 

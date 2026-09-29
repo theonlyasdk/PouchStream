@@ -1,0 +1,408 @@
+/* Inline Rename Input with exact font size/position match & Moving Dashed Border Animation */
+.inline-rename-input {
+    font-family: inherit;
+    font-size: inherit !important;
+    font-weight: 600 !important;
+    line-height: inherit;
+    color: #ffffff !important;
+    background-color: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    outline: none !important;
+    display: inline-block;
+    vertical-align: baseline;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    box-shadow: 0 0 6px rgba(13, 110, 253, 0.6);
+    animation: renameDashedMarch 0.8s linear infinite !important;
+    background-image: linear-gradient(90deg, #0d6efd 50%, transparent 50%),
+                      linear-gradient(90deg, #0d6efd 50%, transparent 50%),
+                      linear-gradient(0deg, #0d6efd 50%, transparent 50%),
+                      linear-gradient(0deg, #0d6efd 50%, transparent 50%);
+    background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+    background-size: 8px 1.5px, 8px 1.5px, 1.5px 8px, 1.5px 8px;
+    background-position: 0 0, 0 100%, 0 0, 100% 0;
+    border-radius: 0 !important;
+}
+
+.inline-rename-input.dismissing {
+    box-shadow: none !important;
+    background-image: none !important;
+    animation: renameOutlineFade 0.12s linear forwards !important;
+}
+
+@keyframes renameOutlineFade {
+    0% {
+        box-shadow: 0 0 6px rgba(13, 110, 253, 0.6);
+        outline: 1px dashed rgba(13, 110, 253, 0.7);
+    }
+    100% {
+        box-shadow: 0 0 0 transparent;
+        outline: 1px dashed transparent;
+    }
+}
+
+@keyframes renameDashedMarch {
+    0% {
+        background-position: 0 0, 0 100%, 0 100%, 100% 0;
+    }
+    100% {
+        background-position: 16px 0, -16px 100%, 0 0, 100% 100%;
+    }
+}
+
+/* AI Chatbot-like Text Shimmer Animation (active while rename is in progress) */
+.file-name-label.shimmering,
+.rename-shimmering {
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.45) 0%,
+        #93c5fd 25%,
+        #ffffff 50%,
+        #60a5fa 75%,
+        rgba(255, 255, 255, 0.45) 100%
+    ) !important;
+    background-size: 200% 100% !important;
+    -webkit-background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+    background-clip: text !important;
+    display: inline-block !important;
+    animation: aiTextShimmer 1.2s infinite linear !important;
+}
+
+@keyframes aiTextShimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* Row checkbox/icon toggle + star hover - vertically centered */
+.star-btn {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    line-height: 1;
+    position: relative;
+    width: 20px;
+    height: 20px;
+    padding: 0 !important;
+    margin: 0;
+    top: -0.5px;
+}
+.star-btn ion-icon {
+    display: block;
+    line-height: 1;
+    vertical-align: middle;
+    font-size: 1rem;
+}
+td[data-name-cell] {
+    vertical-align: middle;
+}
+td[data-name-cell] .file-name-label {
+    vertical-align: middle;
+    line-height: 20px;
+    display: inline-block;
+}
+tr:hover .star-btn { opacity: 1; pointer-events: auto; }
+.star-btn.is-fav { opacity: 1 !important; pointer-events: auto !important; }
+.table-dense td[data-icon-cell] { vertical-align: middle; }
+/* Show checkbox on row hover (whole row, not just icon) */
+.row-chk { display: none !important; }
+.row-icon { display: block !important; }
+tr:hover .row-chk, tr.row-selected .row-chk { display: block !important; }
+tr:hover .row-icon, tr.row-selected .row-icon { display: none !important; }
+/* Cascade selection animation - fast staggered when Select All */
+@keyframes cascadeSelectIn {
+    0% { background-color: transparent; background-position: 100% 0; }
+    100% { background: linear-gradient(90deg, rgba(13,110,253,0.38) 0%, rgba(37,99,235,0.34) 48%, rgba(59,130,246,0.30) 100%); background-position: 0% 0; background-size: 200% 100%; }
+}
+@keyframes cascadeGradientSweep {
+    0% { background-position: 100% 0; }
+    100% { background-position: 0% 0; }
+}
+tr.row-cascade > * {
+    animation: cascadeSelectIn 0.22s ease forwards, cascadeGradientSweep 0.55s ease forwards;
+    background-size: 200% 100% !important;
+}
+tr.row-cascade .row-chk { animation: cascadeChkPop 0.22s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes cascadeChkPop { 0% { transform: scale(0.6); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+/* Bulk actions bar slide-up (bottom overlay above statusbar, no layout shift) */
+.bulk-actions-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 32px;
+  z-index: 20;
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(8px);
+  overflow: hidden;
+  transition: max-height 0.35s cubic-bezier(0.4,0,0.2,1), opacity 0.28s ease, transform 0.35s cubic-bezier(0.4,0,0.2,1);
+  pointer-events: none;
+  border-top: 0 !important;
+}
+.bulk-actions-bar.show {
+  max-height: 42px;
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+  border-top: 1px solid #495057 !important;
+}
+/* Favourite click pop + glow + particles */
+@keyframes favPop { 0% { transform: scale(1); } 30% { transform: scale(1.42); } 60% { transform: scale(0.88); } 100% { transform: scale(1); } }
+.star-btn.fav-pop { animation: favPop 0.42s cubic-bezier(0.34,1.56,0.64,1); }
+.star-btn.fav-pop ion-icon { filter: drop-shadow(0 0 8px rgba(250,204,21,0.95)) drop-shadow(0 0 14px rgba(250,204,21,0.5)); }
+@keyframes favRing { 0% { transform: scale(0.3); opacity: 0.9; } 100% { transform: scale(1.9); opacity: 0; } }
+.star-btn .fav-ring {
+    position: absolute;
+    inset: -6px;
+    border: 1.5px solid #facc15;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+}
+.star-btn.fav-pop .fav-ring { animation: favRing 0.48s ease-out forwards; }
+.star-particle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #facc15;
+    pointer-events: none;
+    --tx: 0px;
+    --ty: 0px;
+    animation: starParticle 0.62s cubic-bezier(0.22,1,0.36,1) forwards;
+    box-shadow: 0 0 4px rgba(250,204,21,0.9);
+}
+.star-particle.alt { background: #fde68a; width: 3px; height: 3px; }
+@keyframes starParticle {
+    0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0); opacity: 0; }
+}
+@keyframes favUnstar { 0% { transform: scale(1); } 50% { transform: scale(0.75); opacity: 0.6; } 100% { transform: scale(1); } }
+.star-btn.fav-unpop { animation: favUnstar 0.24s ease forwards; }
+
+/* Material 3 Styled Switch Component */
+.m3-switch {
+    position: relative;
+    display: inline-block;
+    width: 52px;
+    height: 32px;
+    flex-shrink: 0;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.m3-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+}
+
+.m3-switch-track {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #1e1e1e;
+    border: 2px solid #5a5a5a;
+    border-radius: 16px;
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.m3-switch-thumb {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 6px;
+    top: 6px;
+    background-color: #9e9e9e;
+    border-radius: 50%;
+    transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), width 0.15s ease, height 0.15s ease, background-color 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.m3-switch input:checked + .m3-switch-track {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+.m3-switch input:checked + .m3-switch-track .m3-switch-thumb {
+    transform: translateX(20px);
+    background-color: #ffffff;
+    width: 20px;
+    height: 20px;
+    left: 4px;
+    top: 4px;
+}
+
+.m3-switch:active .m3-switch-thumb {
+    width: 22px;
+}
+
+/* Settings Row as Full Button / Interactive Tile */
+.settings-row-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1rem;
+    background-color: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background-color 0.12s ease;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    color: inherit;
+    text-decoration: none;
+    user-select: none;
+}
+
+.settings-row-item:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.settings-row-item:active {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.settings-section-header {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #38bdf8;
+    padding: 1.25rem 1rem 0.5rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* Image / Picture Previewer Styles */
+.image-stage {
+    background-color: #050505;
+    background-image: 
+        linear-gradient(45deg, #0c0c0c 25%, transparent 25%), 
+        linear-gradient(-45deg, #0c0c0c 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #0c0c0c 75%), 
+        linear-gradient(-45deg, transparent 75%, #0c0c0c 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    cursor: grab;
+    touch-action: none;
+}
+
+.image-stage.is-grabbing {
+    cursor: grabbing !important;
+}
+
+.image-preview-target {
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: auto;
+    transition: transform 0.05s ease-out;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.75);
+}
+
+/* Video Subtitles & Captions Styling */
+video::cue {
+    background-color: transparent !important;
+    background: transparent !important;
+    color: #ffffff !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+    font-size: 1.15rem !important;
+    font-weight: 400 !important;
+    line-height: 1.4 !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8) !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+}
+
+.video-subs-dropdown-menu,
+.video-audio-dropdown-menu {
+    border-color: #495057 !important;
+    border-radius: 0 !important;
+}
+
+/* Floating Dynamic Subtitle Overlay (Seamlessly adjusts bottom clearance with bottom controls bar) */
+.video-subtitle-overlay {
+    position: absolute;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 86%;
+    text-align: center;
+    pointer-events: none;
+    z-index: 60;
+    transition: bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.video-subtitle-overlay.controls-hidden-pos {
+    bottom: 16px !important;
+}
+
+/* Ensure subtitles stay visible in every fullscreen flavour */
+#contentVideoView:fullscreen .video-subtitle-overlay,
+#contentVideoView:-webkit-full-screen .video-subtitle-overlay,
+#contentVideoView:-moz-full-screen .video-subtitle-overlay,
+#contentVideoView.is-fullscreen .video-subtitle-overlay {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    z-index: 110 !important;
+    bottom: 64px !important;
+}
+
+#contentVideoView:fullscreen .video-subtitle-overlay.controls-hidden-pos,
+#contentVideoView:-webkit-full-screen .video-subtitle-overlay.controls-hidden-pos,
+#contentVideoView:-moz-full-screen .video-subtitle-overlay.controls-hidden-pos,
+#contentVideoView.is-fullscreen .video-subtitle-overlay.controls-hidden-pos {
+    bottom: 20px !important;
+}
+
+/* Fullscreen stage must stay relative so absolute overlay is positioned correctly */
+#contentVideoView:fullscreen .custom-video-stage,
+#contentVideoView:-webkit-full-screen .custom-video-stage,
+#contentVideoView:-moz-full-screen .custom-video-stage,
+#contentVideoView.is-fullscreen .custom-video-stage {
+    position: relative !important;
+}
+
+.video-subtitle-text {
+    display: inline-block;
+    background-color: transparent !important;
+    background: transparent !important;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 1.15rem;
+    font-weight: 400;
+    line-height: 1.4;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.8);
+    border-radius: 0;
+    padding: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    box-shadow: none !important;
+}
+

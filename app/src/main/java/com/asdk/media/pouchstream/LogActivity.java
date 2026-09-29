@@ -28,7 +28,6 @@ public class LogActivity extends AppCompatActivity implements AppLogger.LogListe
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applyFromPrefs(this);
-        ThemeHelper.applyDynamicColorsIfAvailable(this);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_log);

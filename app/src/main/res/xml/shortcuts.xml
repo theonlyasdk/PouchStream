@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_start_server"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_start"
+        android:shortcutShortLabel="@string/shortcut_start_server_short"
+        android:shortcutLongLabel="@string/shortcut_start_server_long">
+        <intent
+            android:action="com.asdk.media.pouchstream.ACTION_START_FROM_SHORTCUT"
+            android:targetPackage="com.asdk.media.pouchstream"
+            android:targetClass="com.asdk.media.pouchstream.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="shortcut_show_qr"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_qr"
+        android:shortcutShortLabel="@string/shortcut_show_qr_short"
+        android:shortcutLongLabel="@string/shortcut_show_qr_long">
+        <intent
+            android:action="com.asdk.media.pouchstream.ACTION_SHOW_QR_FROM_SHORTCUT"
+            android:targetPackage="com.asdk.media.pouchstream"
+            android:targetClass="com.asdk.media.pouchstream.MainActivity" />
+    </shortcut>
+</shortcuts>

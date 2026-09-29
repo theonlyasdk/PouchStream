@@ -43,16 +43,13 @@ public class SettingsActivity extends AppCompatActivity {
     private TextView tvPrefAutoStartSummary;
     private TextView tvPrefReadOnlySummary;
     private TextView tvPrefKeepAwakeSummary;
-    private TextView tvPrefMaterialYouSummary;
     private SwitchMaterial switchAutoStart;
     private SwitchMaterial switchReadOnly;
     private SwitchMaterial switchKeepAwake;
-    private SwitchMaterial switchMaterialYou;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applyFromPrefs(this);
-        ThemeHelper.applyDynamicColorsIfAvailable(this);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_settings);
@@ -76,7 +73,6 @@ public class SettingsActivity extends AppCompatActivity {
         updateSummaries();
         updateBatterySummary();
         updateThemeSummary();
-        updateMaterialYouSummary();
         updateAutoStartSummary();
         updateAuthSummary();
         updateReadOnlySummary();
@@ -93,34 +89,12 @@ public class SettingsActivity extends AppCompatActivity {
         tvPrefAutoStartSummary = findViewById(R.id.tvPrefAutoStartSummary);
         tvPrefReadOnlySummary = findViewById(R.id.tvPrefReadOnlySummary);
         tvPrefKeepAwakeSummary = findViewById(R.id.tvPrefKeepAwakeSummary);
-        tvPrefMaterialYouSummary = findViewById(R.id.tvPrefMaterialYouSummary);
         switchAutoStart = findViewById(R.id.switchAutoStart);
         switchReadOnly = findViewById(R.id.switchReadOnly);
         switchKeepAwake = findViewById(R.id.switchKeepAwake);
-        switchMaterialYou = findViewById(R.id.switchMaterialYou);
 
         // Theme
         findViewById(R.id.pref_theme).setOnClickListener(v -> showThemeDialog());
-
-        // Material You dynamic colors
-        View prefMaterialYou = findViewById(R.id.pref_material_you);
-        if (switchMaterialYou != null) {
-            boolean enabled = prefs.getBoolean(ThemeHelper.KEY_MATERIAL_YOU, false);
-            switchMaterialYou.setChecked(enabled);
-            updateMaterialYouSummary();
-            prefMaterialYou.setOnClickListener(v -> {
-                boolean newVal = !switchMaterialYou.isChecked();
-                if (newVal && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-                    Toast.makeText(this, getString(R.string.toast_material_you_unavailable), Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                switchMaterialYou.setChecked(newVal);
-                prefs.edit().putBoolean(ThemeHelper.KEY_MATERIAL_YOU, newVal).apply();
-                updateMaterialYouSummary();
-                Toast.makeText(this, getString(newVal ? R.string.toast_material_you_enabled : R.string.toast_material_you_disabled), Toast.LENGTH_SHORT).show();
-                recreate();
-            });
-        }
 
         // Port
         findViewById(R.id.pref_port).setOnClickListener(v -> showPortDialog());
@@ -179,6 +153,14 @@ public class SettingsActivity extends AppCompatActivity {
 
         // Battery Optimization
         findViewById(R.id.pref_battery_opt).setOnClickListener(v -> requestIgnoreBatteryOptimization());
+
+        // Server Statistics
+        View prefStats = findViewById(R.id.pref_stats);
+        if (prefStats != null) {
+            prefStats.setOnClickListener(v -> {
+                startActivity(new Intent(this, StatisticsActivity.class));
+            });
+        }
 
         // Server Logs
         findViewById(R.id.pref_logs).setOnClickListener(v -> {
@@ -257,18 +239,6 @@ public class SettingsActivity extends AppCompatActivity {
         if (tvPrefThemeSummary == null) return;
         String theme = prefs.getString(ThemeHelper.KEY_THEME, ThemeHelper.THEME_SYSTEM);
         tvPrefThemeSummary.setText(ThemeHelper.getThemeLabel(this, theme));
-    }
-
-    private void updateMaterialYouSummary() {
-        if (tvPrefMaterialYouSummary == null) return;
-        boolean enabled = prefs.getBoolean(ThemeHelper.KEY_MATERIAL_YOU, false);
-        if (enabled && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
-            tvPrefMaterialYouSummary.setText(getString(R.string.toast_material_you_unavailable));
-            if (switchMaterialYou != null) switchMaterialYou.setChecked(false);
-            return;
-        }
-        tvPrefMaterialYouSummary.setText(getString(enabled ? R.string.settings_material_you_enabled : R.string.settings_material_you_disabled));
-        if (switchMaterialYou != null) switchMaterialYou.setChecked(enabled);
     }
 
     private void showThemeDialog() {
@@ -598,7 +568,6 @@ public class SettingsActivity extends AppCompatActivity {
                     prefs.edit()
                             .putInt(ServerService.KEY_PORT, 8080)
                             .putString(ThemeHelper.KEY_THEME, ThemeHelper.THEME_SYSTEM)
-                            .putBoolean(ThemeHelper.KEY_MATERIAL_YOU, false)
                             .putBoolean(ServerService.KEY_AUTO_START, true)
                             .putBoolean(ServerService.KEY_AUTH_ENABLED, false)
                             .putBoolean(ServerService.KEY_READ_ONLY, false)
@@ -607,7 +576,6 @@ public class SettingsActivity extends AppCompatActivity {
                     ThemeHelper.applyTheme(ThemeHelper.THEME_SYSTEM);
                     updateSummaries();
                     updateThemeSummary();
-                    updateMaterialYouSummary();
                     updateAutoStartSummary();
                     updateAuthSummary();
                     updateReadOnlySummary();
