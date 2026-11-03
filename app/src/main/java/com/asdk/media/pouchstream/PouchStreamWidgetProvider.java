@@ -29,10 +29,14 @@ public class PouchStreamWidgetProvider extends AppWidgetProvider {
     public static void updateAllWidgets(Context context) {
         try {
             AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
-            if (appWidgetManager == null) return;
+            if (appWidgetManager == null) {
+                return;
+            }
             int[] appWidgetIds = appWidgetManager.getAppWidgetIds(
                     new ComponentName(context, PouchStreamWidgetProvider.class));
-            if (appWidgetIds == null || appWidgetIds.length == 0) return;
+            if (appWidgetIds == null || appWidgetIds.length == 0) {
+                return;
+            }
             for (int appWidgetId : appWidgetIds) {
                 updateAppWidget(context, appWidgetManager, appWidgetId);
             }

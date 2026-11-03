@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_video"
+        android:icon="@drawable/ic_media_video"
+        android:title="@string/tab_video" />
+    <item
+        android:id="@+id/nav_audio"
+        android:icon="@drawable/ic_media_music_note"
+        android:title="@string/tab_audio" />
+    <item
+        android:id="@+id/nav_browse"
+        android:icon="@drawable/ic_media_folder"
+        android:title="@string/tab_browse" />
+</menu>

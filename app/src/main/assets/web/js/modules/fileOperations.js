@@ -1,6 +1,13 @@
+import { Api } from '../api.js?v=3';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
+import { setActiveRenameDismiss, getActiveRenameDismiss } from './selection.js?v=3';
+
 let _context = {};
 let pendingRenamePath = null;
 let pendingDeletePath = null;
+let activeRenameDismiss = null;
+setActiveRenameDismiss(null);
 
 export function initFileOperations(ctx = {}) {
     _context = ctx;
@@ -40,11 +47,14 @@ export function initFileOperations(ctx = {}) {
         btnConfirmDelete.dataset.init = 'true';
         btnConfirmDelete.addEventListener('click', async () => {
             if (!pendingDeletePath) return;
+            const deletedPath = pendingDeletePath;
             try {
-                await Api.deleteItem(pendingDeletePath);
+                await Api.deleteItem(deletedPath);
                 if (_context.deleteModalInstance) _context.deleteModalInstance.hide();
+                State.selectedPaths.delete(deletedPath);
                 pendingDeletePath = null;
                 UI.showToast('Delete Complete', 'Item was permanently removed', 'success');
+                window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
                 if (_context.navigateTo) _context.navigateTo(State.currentPath, true);
             } catch (e) {
                 UI.showToast('Delete Failed', e.message, 'danger');
@@ -55,12 +65,6 @@ export function initFileOperations(ctx = {}) {
 /**
  * In-place Item Renaming with Inline Input & Shimmering Animation
  */
-import { Api } from '../api.js';
-import { State } from '../state.js';
-import { UI } from '../ui.js';
-import { setActiveRenameDismiss, getActiveRenameDismiss } from './selection.js';
-
-let activeRenameDismiss = null; setActiveRenameDismiss(null);
 
 export function promptRename(path, currentName) {
     if (activeRenameDismiss) {

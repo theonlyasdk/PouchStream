@@ -1,7 +1,8 @@
 /**
  * PouchStream Live Statistics & Connected Clients Monitor Module
  */
-import { Api } from '../api.js';
+import { Api } from '../api.js?v=3';
+import { UI } from '../ui.js?v=3';
 
 let statsInterval = null;
 
@@ -9,7 +10,8 @@ export function initStatsMonitor() {
     const btnRefresh = document.getElementById('btnRefreshStats');
     if (btnRefresh) {
         btnRefresh.addEventListener('click', () => {
-            fetchAndRenderStats();
+            if (btnRefresh.disabled) return;
+            fetchAndRenderStats(true);
         });
     }
 
@@ -32,6 +34,28 @@ export function initStatsMonitor() {
     const clientsList = document.getElementById('statsClientsList');
     if (clientsList) {
         clientsList.addEventListener('click', async (e) => {
+            const kickBtn = e.target.closest('[data-kick-ip]');
+            if (kickBtn) {
+                const ip = kickBtn.getAttribute('data-kick-ip');
+                if (!ip) return;
+                if (!confirm(`Disconnect ${ip}?\n\nThe client is dropped now and refused for 20 seconds, but is not blocked.`)) return;
+                try {
+                    const data = await Api.kickIp(ip);
+                    UI.showToast('Client Kicked', `${ip} disconnected for ${data.cooldownSeconds || 20}s`, 'success');
+                    // Drop the row immediately: if we kicked ourselves the follow-up fetch will 403.
+                    const row = clientsList.querySelector(`.stats-client-row[data-client-ip="${ip}"]`);
+                    if (row) row.remove();
+                    if (!clientsList.querySelector('.stats-client-row')) {
+                        clientsList.innerHTML = '<div class="stats-empty-msg"><ion-icon name="tv"></ion-icon><span>No clients connected yet. Connect from another device on this network.</span></div>';
+                    }
+                    fetchAndRenderStats();
+                } catch (err) {
+                    console.error('Failed to kick client:', err);
+                    UI.showToast('Kick Failed', err.message || 'Could not disconnect client', 'danger');
+                }
+                return;
+            }
+
             const btn = e.target.closest('[data-block-ip]');
             if (!btn) return;
             const ip = btn.getAttribute('data-block-ip');
@@ -46,14 +70,33 @@ export function initStatsMonitor() {
             }
         });
     }
+
+    const rowOpenStats = document.getElementById('rowOpenStatsDialog');
+    if (rowOpenStats) {
+        rowOpenStats.addEventListener('click', () => {
+            // Bootstrap opens the modal via data-bs-* attributes.
+            // Ensure polling starts even if the shown event is delayed.
+            setTimeout(() => startStatsPolling(), 0);
+        });
+    }
+
+    const statsModal = document.getElementById('statsModal');
+    if (statsModal) {
+        statsModal.addEventListener('shown.bs.modal', () => {
+            startStatsPolling();
+        });
+        statsModal.addEventListener('hidden.bs.modal', () => {
+            stopStatsPolling();
+        });
+    }
 }
 
 export function startStatsPolling() {
     stopStatsPolling();
     fetchAndRenderStats();
     statsInterval = setInterval(() => {
-        const settingsView = document.getElementById('contentSettingsView');
-        if (settingsView && !settingsView.classList.contains('d-none')) {
+        const statsModal = document.getElementById('statsModal');
+        if (statsModal && statsModal.classList.contains('show')) {
             fetchAndRenderStats();
         } else {
             stopStatsPolling();
@@ -68,12 +111,24 @@ export function stopStatsPolling() {
     }
 }
 
-export async function fetchAndRenderStats() {
+export async function fetchAndRenderStats(showLoading = false) {
+    const btnRefresh = document.getElementById('btnRefreshStats');
+    if (showLoading && btnRefresh) {
+        btnRefresh.disabled = true;
+        btnRefresh.classList.add('is-loading');
+        btnRefresh.setAttribute('aria-busy', 'true');
+    }
     try {
         const data = await Api.getStats();
         renderStats(data);
     } catch (err) {
         console.warn('Failed to load server stats:', err);
+    } finally {
+        if (showLoading && btnRefresh) {
+            btnRefresh.disabled = false;
+            btnRefresh.classList.remove('is-loading');
+            btnRefresh.removeAttribute('aria-busy');
+        }
     }
 }
 
@@ -95,7 +150,7 @@ function formatUptime(seconds) {
 function renderStats(data) {
     if (!data) return;
 
-    // Metrics
+    // Overview table values
     const tvClients = document.getElementById('statActiveClients');
     if (tvClients) tvClients.textContent = `${data.activeClients || 0} active (${data.totalClientsSeen || 0} seen)`;
 
@@ -113,15 +168,12 @@ function renderStats(data) {
         tvUptime.textContent = formatUptime(data.uptimeSeconds);
     }
 
-    // Clients list
+    // Connected clients
     const clientsContainer = document.getElementById('statsClientsList');
     if (clientsContainer) {
         const clients = data.clients || [];
         if (clients.length === 0) {
-            clientsContainer.innerHTML = `
-                <div class="text-secondary small py-3 px-2 text-center">
-                    No clients connected yet. Connect from another device on this network.
-                </div>`;
+            clientsContainer.innerHTML = `<div class="stats-empty-msg"><ion-icon name="tv"></ion-icon><span>No clients connected yet. Connect from another device on this network.</span></div>`;
         } else {
             let html = '';
             for (const c of clients) {
@@ -129,33 +181,31 @@ function renderStats(data) {
                 const dotColor = isActive ? '#22c55e' : '#6b7280';
                 const dotTitle = isActive ? 'Active' : 'Idle';
                 const isBlocked = c.isBlocked;
-                const fileHtml = c.currentFile && c.currentFile !== '/' 
-                    ? `<div class="text-truncate font-monospace small text-body mt-1" style="max-width: 380px;">${escapeHtml(c.currentFile)}</div>` 
+                const fileHtml = c.currentFile && c.currentFile !== '/'
+                    ? `<div class="stats-client-file">${escapeHtml(c.currentFile)}</div>`
                     : '';
-                const hostPart = c.hostname && c.hostname !== c.ip ? `${escapeHtml(c.hostname)} • ` : '';
+                const hostPart = c.hostname && c.hostname !== c.ip ? `${escapeHtml(c.hostname)} · ` : '';
                 const timeAgo = c.lastSeenAgoSeconds < 3 ? 'Active just now' : `${c.lastSeenAgoSeconds}s ago`;
+                const device = escapeHtml(c.device || 'Device');
 
                 html += `
-                    <div class="d-flex align-items-center justify-content-between p-3 border-bottom" style="border-color: rgba(255,255,255,0.08) !important;">
-                        <div class="d-flex align-items-start gap-2 overflow-hidden">
-                            <span class="rounded-circle mt-1 flex-shrink-0" style="width: 8px; height: 8px; background-color: ${dotColor};" title="${dotTitle}"></span>
-                            <div class="overflow-hidden">
-                                <div class="fw-bold small text-body text-truncate">
-                                    ${escapeHtml(c.ip)} <span class="text-secondary fw-normal">• ${escapeHtml(c.device || 'Device')}</span>
-                                </div>
-                                <div class="text-secondary small text-truncate">
-                                    ${hostPart}${timeAgo}
-                                </div>
+                    <div class="stats-client-row" data-client-ip="${escapeHtml(c.ip)}">
+                        <div class="d-flex align-items-start gap-2 overflow-hidden" style="min-width: 0;">
+                            <span class="stats-client-dot" style="background-color: ${dotColor};" title="${dotTitle}"></span>
+                            <div style="min-width: 0;">
+                                <div class="stats-client-ip">${escapeHtml(c.ip)} <span style="font-weight: 400; color: #6b7280;">· ${device}</span></div>
+                                <div class="stats-client-detail">${hostPart}${timeAgo}</div>
                                 ${fileHtml}
-                                <div class="text-info small mt-1">
-                                    Speed: ${escapeHtml(c.transferRateFormatted || '0 B/s')} • Total: ${escapeHtml(c.totalServedFormatted || '0 B')} • ${c.totalRequests || 0} req
-                                </div>
+                                <div class="stats-client-transfer">Speed: ${escapeHtml(c.transferRateFormatted || '0 B/s')} · Total: ${escapeHtml(c.totalServedFormatted || '0 B')} · ${c.totalRequests || 0} req</div>
                             </div>
                         </div>
                         <div class="ms-2 flex-shrink-0">
-                            ${isBlocked 
-                                ? `<button class="btn btn-sm btn-outline-warning text-nowrap" data-unblock-ip="${escapeHtml(c.ip)}" type="button">Unblock</button>`
-                                : `<button class="btn btn-sm btn-outline-danger text-nowrap" data-block-ip="${escapeHtml(c.ip)}" type="button">Block IP</button>`
+                            ${isBlocked
+                                ? `<button class="stats-action-btn stats-action-btn--warning text-nowrap" data-unblock-ip="${escapeHtml(c.ip)}" type="button">Unblock</button>`
+                                : `<div class="d-flex gap-2">
+                                    <button class="stats-action-btn text-nowrap" data-kick-ip="${escapeHtml(c.ip)}" type="button" title="Disconnect this client for 20 seconds">Kick</button>
+                                    <button class="stats-action-btn stats-action-btn--danger text-nowrap" data-block-ip="${escapeHtml(c.ip)}" type="button">Block IP</button>
+                                   </div>`
                             }
                         </div>
                     </div>`;
@@ -177,51 +227,57 @@ function renderStats(data) {
             let html = '';
             for (const ip of blocked) {
                 html += `
-                    <div class="d-flex align-items-center justify-content-between p-2 px-3 border-bottom" style="border-color: rgba(255,255,255,0.08) !important;">
-                        <div class="text-body small font-monospace">
-                            <ion-icon name="ban-outline" class="text-danger me-1"></ion-icon>
-                            ${escapeHtml(ip)}
-                            <span class="text-secondary ms-2">(Session Blocked)</span>
+                    <div class="stats-blocked-row">
+                        <div>
+                            <span class="stats-blocked-ip">${escapeHtml(ip)}</span>
+                            <span style="color: #6b7280; margin-left: 8px;">(Session blocked)</span>
                         </div>
-                        <button class="btn btn-sm btn-outline-warning" data-unblock-ip="${escapeHtml(ip)}" type="button">Unblock</button>
+                        <button class="stats-action-btn stats-action-btn--warning" data-unblock-ip="${escapeHtml(ip)}" type="button">Unblock</button>
                     </div>`;
             }
             blockedContainer.innerHTML = html;
         }
     }
 
-    // Recent Requests (last 15)
+    // Recent Requests — rendered as a proper bordered table
     const requestsContainer = document.getElementById('statsRecentRequestsList');
     if (requestsContainer) {
         const reqs = data.recentRequests || [];
         if (reqs.length === 0) {
-            requestsContainer.innerHTML = `
-                <div class="text-secondary small py-3 px-2 text-center">
-                    No requests recorded yet.
-                </div>`;
+            requestsContainer.innerHTML = `<div class="stats-empty-msg"><ion-icon name="time"></ion-icon><span>No requests recorded yet.</span></div>`;
         } else {
-            let html = '';
             const slice = reqs.slice(0, 15);
+            let rows = '';
             for (const r of slice) {
                 const date = new Date(r.timestamp);
                 const timeStr = date.toTimeString().split(' ')[0];
-                const statusClass = (r.statusCode >= 200 && r.statusCode < 400) ? 'text-success' : 'text-danger';
-                html += `
-                    <div class="p-2 px-3 border-bottom" style="border-color: rgba(255,255,255,0.06) !important;">
-                        <div class="d-flex align-items-center justify-content-between small">
-                            <div class="d-flex align-items-center gap-2 overflow-hidden">
-                                <span class="badge bg-secondary font-monospace">${escapeHtml(r.method)}</span>
-                                <span class="fw-bold font-monospace ${statusClass}">${r.statusCode}</span>
-                                <span class="text-truncate font-monospace text-body" style="max-width: 320px;" title="${escapeHtml(r.path)}">${escapeHtml(r.path)}</span>
-                            </div>
-                            <span class="text-secondary font-monospace ms-2 flex-shrink-0">${timeStr}</span>
-                        </div>
-                        <div class="text-secondary small mt-1 font-monospace">
-                            ${escapeHtml(r.ip)} • ${escapeHtml(r.bytesSentFormatted || '0 B')} • ${r.durationMs}ms
-                        </div>
-                    </div>`;
+                const statusClass = (r.statusCode >= 200 && r.statusCode < 400) ? 'status-ok' : 'status-err';
+                rows += `
+                        <tr>
+                            <td class="col-method">${escapeHtml(r.method)}</td>
+                            <td class="col-status ${statusClass}">${r.statusCode}</td>
+                            <td class="col-path" title="${escapeHtml(r.path)}">${escapeHtml(r.path)}</td>
+                            <td class="col-ip">${escapeHtml(r.ip)}</td>
+                            <td class="col-size">${escapeHtml(r.bytesSentFormatted || '0 B')}</td>
+                            <td class="col-time">${r.durationMs}ms</td>
+                            <td class="col-clock">${timeStr}</td>
+                        </tr>`;
             }
-            requestsContainer.innerHTML = html;
+            requestsContainer.innerHTML = `
+                <table class="stats-requests-table">
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th>Status</th>
+                            <th>Path</th>
+                            <th>Client</th>
+                            <th>Size</th>
+                            <th>Duration</th>
+                            <th>Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
         }
     }
 }

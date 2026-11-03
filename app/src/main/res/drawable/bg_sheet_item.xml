@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Toast: one action row inside the bottom sheet (rounded pill). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/media_sheet_item" />
+    <corners android:radius="16dp" />
+</shape>

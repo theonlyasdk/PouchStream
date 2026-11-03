@@ -62,7 +62,7 @@
             <!-- Left Fixed Sidebar -->
             <aside class="portal-sidebar p-3 d-flex flex-column justify-content-between" id="portalSidebar">
                 <div>
-                    <div class="text-uppercase text-secondary fw-bold text-center tracking-wide mb-3 px-2" style="font-size: 0.8125rem; letter-spacing: 0.08em;">
+                    <div class="text-secondary fw-semibold px-2 mb-2" style="font-size: 0.75rem;">
                         Categories
                     </div>
                     <nav class="nav flex-column gap-1 mb-3">
@@ -97,8 +97,12 @@
                     </nav>
                 </div>
 
-                <!-- Very Bottom of Sidebar: Settings Button -->
-                <div>
+                <!-- Very Bottom of Sidebar: Movie Mode & Settings -->
+                <div class="d-flex flex-column gap-1">
+                    <a href="#" class="sidebar-link sidebar-link--movie" id="btnSidebarMovieMode" title="Open Movie Mode">
+                        <ion-icon name="play"></ion-icon>
+                        <span class="text-truncate">Movie Mode</span>
+                    </a>
                     <a href="#" class="sidebar-link" id="btnSidebarSettings" title="Application & Streaming Settings">
                         <ion-icon name="settings"></ion-icon>
                         <span class="text-truncate">Settings</span>
@@ -135,7 +139,7 @@
 
                         <!-- Inline New Folder Curtain Box Container -->
                         <div class="inline-curtain-container d-flex align-items-stretch">
-                            <button type="button" class="portal-header-btn border-start" id="btnToggleNewFolder" title="Create new subfolder">
+                            <button type="button" class="portal-header-btn border-start" id="btnToggleNewFolder" title="Create new subfolder" aria-label="Create new subfolder">
                                 <ion-icon name="folder"></ion-icon>
                                 <span>New Folder</span>
                             </button>
@@ -151,7 +155,7 @@
 
                         <!-- Inline New File Curtain Box Container -->
                         <div class="inline-curtain-container d-flex align-items-stretch">
-                            <button type="button" class="portal-header-btn border-start" id="btnToggleNewFile" title="Create new text or code file">
+                            <button type="button" class="portal-header-btn border-start" id="btnToggleNewFile" title="Create new text or code file" aria-label="Create new text or code file">
                                 <ion-icon name="document"></ion-icon>
                                 <span>New File</span>
                             </button>
@@ -165,12 +169,12 @@
                             </div>
                         </div>
 
-                        <button type="button" class="portal-header-btn border-start" id="btnDownloadFolderZip" title="Download current folder as ZIP">
+                        <button type="button" class="portal-header-btn border-start" id="btnDownloadFolderZip" title="Download current folder as ZIP" aria-label="Download current folder as ZIP">
                             <ion-icon name="archive-outline"></ion-icon>
                             <span>Download ZIP</span>
                         </button>
 
-                        <button type="button" class="portal-header-btn portal-header-btn-primary border-start" data-bs-toggle="modal" data-bs-target="#uploadModal" title="Upload files or folders to active directory">
+                        <button type="button" class="portal-header-btn portal-header-btn-primary border-start" data-bs-toggle="modal" data-bs-target="#uploadModal" title="Upload files or folders to active directory" aria-label="Upload files or folders to active directory">
                             <ion-icon name="cloud-upload"></ion-icon>
                             <span>Upload</span>
                         </button>
@@ -186,7 +190,7 @@
                 </div>
 
                 <!-- Keyboard Help Overlay -->
-                <div class="keyboard-help-overlay d-none position-absolute top-0 start-0 w-100 h-100 align-items-center justify-content-center" id="keyboardHelpOverlay" style="background:rgba(0,0,0,0.92); z-index:40; backdrop-filter:blur(6px);">
+                <div class="keyboard-help-overlay d-none position-absolute top-0 start-0 w-100 h-100 align-items-center justify-content-center" id="keyboardHelpOverlay" style="background:rgba(0,0,0,0.92); z-index:40; backdrop-filter:blur(4px);">
                     <div class="bg-black border p-4" style="border-color:#495057 !important; max-width:560px; width:90%; max-height:80vh; overflow:auto;">
                         <div class="d-flex justify-content-between align-items-center mb-3"><h6 class="mb-0 fw-bold">Keyboard Shortcuts <span class="text-secondary small">press ? to close</span></h6><button type="button" class="btn-close btn-close-white" id="btnCloseHelp"></button></div>
                         <div class="row small g-2">
@@ -224,8 +228,8 @@
                                     <th scope="col" class="sortable-header" data-sort="name" style="padding-left:5.5px !important;">
                                         Name <span class="sort-indicator ms-1" id="sortIndicatorName"></span>
                                     </th>
-                                    <th scope="col" style="width: 100px;" class="sortable-header" data-sort="format">
-                                        Format <span class="sort-indicator ms-1" id="sortIndicatorFormat"></span>
+                                    <th scope="col" style="width: 100px;" class="sortable-header" data-sort="type">
+                                        Type <span class="sort-indicator ms-1" id="sortIndicatorType"></span>
                                     </th>
                                     <th scope="col" style="width: 110px;" class="sortable-header" data-sort="size">
                                         Size <span class="sort-indicator ms-1" id="sortIndicatorSize"></span>
@@ -709,7 +713,7 @@
                     </div>
                 </div>
 
-                <!-- Full In-Content Settings View (Clean, Flush, Minimalist) -->
+                <!-- Full In-Content Settings View -->
                 <div id="contentSettingsView" class="w-100 h-100 flex-column bg-black d-none">
                     <!-- Settings Toolbar -->
                     <div class="portal-toolbar d-flex align-items-stretch justify-content-between flex-shrink-0" style="background-color: #070707; border-color: #495057 !important;">
@@ -720,7 +724,7 @@
                             </button>
                         </div>
                         <div class="d-flex align-items-center overflow-hidden px-3 ms-auto">
-                            <span class="fw-bold text-truncate text-body fs-6">Application Settings</span>
+                            <span class="fw-bold text-truncate text-body fs-6">Settings</span>
                         </div>
                     </div>
 
@@ -728,100 +732,34 @@
                     <div class="flex-grow-1 overflow-auto p-4" style="background-color: #030303;">
                         <div class="mx-auto" style="max-width: 720px;">
 
-                            <!-- Section 0: Live Statistics & Clients -->
+                            <!-- Server statistics link -->
                             <div class="mb-4">
-                                <div class="settings-section-header d-flex align-items-center justify-content-between">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <ion-icon name="pulse-outline"></ion-icon>
-                                        <span>Live Statistics &amp; Connected Clients</span>
-                                    </div>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" id="btnRefreshStats" title="Refresh metrics" style="font-size: 0.75rem;">
-                                        <ion-icon name="reload" class="me-1"></ion-icon>Refresh
-                                    </button>
-                                </div>
+                                <div class="settings-section-heading-inline">Monitoring</div>
                                 <div class="d-flex flex-column">
-                                    <!-- Metric KPI Grid -->
-                                    <div class="row g-2 p-3 pb-2">
-                                        <div class="col-6 col-sm-3">
-                                            <div class="p-2 border rounded-1 bg-dark text-center" style="border-color: rgba(255,255,255,0.1) !important;">
-                                                <div class="text-secondary small" style="font-size: 0.75rem;">ACTIVE CLIENTS</div>
-                                                <div class="fw-bold fs-6 text-primary mt-1" id="statActiveClients">0 active</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-6 col-sm-3">
-                                            <div class="p-2 border rounded-1 bg-dark text-center" style="border-color: rgba(255,255,255,0.1) !important;">
-                                                <div class="text-secondary small" style="font-size: 0.75rem;">LIVE SPEED</div>
-                                                <div class="fw-bold fs-6 text-primary mt-1" id="statCurrentSpeed">0 B/s</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-6 col-sm-3">
-                                            <div class="p-2 border rounded-1 bg-dark text-center" style="border-color: rgba(255,255,255,0.1) !important;">
-                                                <div class="text-secondary small" style="font-size: 0.75rem;">DATA SERVED</div>
-                                                <div class="fw-bold fs-6 text-primary mt-1" id="statTotalData">0 B</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-6 col-sm-3">
-                                            <div class="p-2 border rounded-1 bg-dark text-center" style="border-color: rgba(255,255,255,0.1) !important;">
-                                                <div class="text-secondary small" style="font-size: 0.75rem;">TOTAL REQUESTS</div>
-                                                <div class="fw-bold fs-6 text-primary mt-1" id="statTotalRequests">0</div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Server Uptime Row -->
-                                    <div class="settings-row-item">
+                                    <button type="button" class="settings-row-item" id="rowOpenStatsDialog" data-bs-toggle="modal" data-bs-target="#statsModal">
                                         <div>
-                                            <div class="fw-semibold text-body small">Server Uptime</div>
-                                            <div class="text-secondary small">Duration since daemon started</div>
+                                            <div class="fw-semibold text-body small">Server statistics</div>
+                                            <div class="text-secondary small">Connected clients, transfer speeds, and request log</div>
                                         </div>
-                                        <span class="badge bg-dark border text-body font-monospace" id="statServerUptime">--</span>
-                                    </div>
-
-                                    <!-- Connected Clients List -->
-                                    <div class="px-3 pt-3 pb-1 border-bottom" style="border-color: rgba(255,255,255,0.08) !important;">
-                                        <span class="text-secondary small fw-bold text-uppercase" style="letter-spacing: 0.05em; font-size: 0.75rem;">Connected Clients</span>
-                                    </div>
-                                    <div id="statsClientsList" class="d-flex flex-column">
-                                        <div class="text-secondary small py-3 px-2 text-center">Loading client statistics...</div>
-                                    </div>
-
-                                    <!-- Blocked IPs Section -->
-                                    <div id="statsBlockedSection" class="d-none">
-                                        <div class="px-3 pt-3 pb-1 border-bottom" style="border-color: rgba(255,255,255,0.08) !important;">
-                                            <span class="text-danger small fw-bold text-uppercase" style="letter-spacing: 0.05em; font-size: 0.75rem;">Blocked IPs (Session)</span>
-                                        </div>
-                                        <div id="statsBlockedList" class="d-flex flex-column"></div>
-                                    </div>
-
-                                    <!-- Recent Requests Section -->
-                                    <div class="px-3 pt-3 pb-1 border-bottom" style="border-color: rgba(255,255,255,0.08) !important;">
-                                        <span class="text-secondary small fw-bold text-uppercase" style="letter-spacing: 0.05em; font-size: 0.75rem;">Recent Requests (Last 15)</span>
-                                    </div>
-                                    <div id="statsRecentRequestsList" class="d-flex flex-column">
-                                        <div class="text-secondary small py-3 px-2 text-center">No requests recorded yet.</div>
-                                    </div>
+                                        <ion-icon name="chevron-forward" class="text-secondary"></ion-icon>
+                                    </button>
                                 </div>
                             </div>
 
-                            <!-- Section 1: Server & Network -->
+                            <!-- Server & Network -->
                             <div class="mb-4">
-                                <div class="settings-section-header">
-                                    <ion-icon name="server-outline"></ion-icon>
-                                    <span>Server &amp; Network</span>
-                                </div>
+                                <div class="settings-section-heading-inline">Server</div>
                                 <div class="d-flex flex-column">
                                     <div class="settings-row-item">
                                         <div>
-                                            <div class="fw-semibold text-body small">Server Network Port</div>
+                                            <div class="fw-semibold text-body small">Network port</div>
                                             <div class="text-secondary small">TCP listener port on host device</div>
                                         </div>
-                                        <div class="text-end">
-                                            <span class="badge bg-dark border text-body px-2 py-1 font-monospace" id="settingsServerPort">8080</span>
-                                        </div>
+                                        <span class="text-body tabular-nums" id="settingsServerPort">8080</span>
                                     </div>
                                     <div class="settings-row-item">
                                         <div>
-                                            <div class="fw-semibold text-body small">Live Polling Rate</div>
+                                            <div class="fw-semibold text-body small">Live polling rate</div>
                                             <div class="text-secondary small">Interval for syncing filesystem directory changes</div>
                                         </div>
                                         <select class="form-select form-select-sm bg-black text-body border rounded-0" id="settingPollingRate" style="width: 170px; border-color: #495057 !important; font-size: 0.8125rem;">
@@ -835,17 +773,14 @@
                                 </div>
                             </div>
 
-                            <!-- Section 2: Text & Code Editor -->
+                            <!-- Text & Code Editor -->
                             <div class="mb-4">
-                                <div class="settings-section-header">
-                                    <ion-icon name="code-slash-outline"></ion-icon>
-                                    <span>Text &amp; Code Editor</span>
-                                </div>
+                                <div class="settings-section-heading-inline">Editor</div>
                                 <div class="d-flex flex-column">
                                     <div class="settings-row-item">
                                         <div>
-                                            <div class="fw-semibold text-body small">Editor Theme</div>
-                                            <div class="text-secondary small">Color theme for Monaco Code Editor</div>
+                                            <div class="fw-semibold text-body small">Editor theme</div>
+                                            <div class="text-secondary small">Color theme for Monaco code editor</div>
                                         </div>
                                         <select class="form-select form-select-sm bg-black text-body border rounded-0" id="settingEditorTheme" style="width: 170px; border-color: #495057 !important; font-size: 0.8125rem;">
                                             <option value="oled-black" selected>OLED Black</option>
@@ -857,7 +792,7 @@
                                     </div>
                                     <div class="settings-row-item">
                                         <div>
-                                            <div class="fw-semibold text-body small">Editor Font Size</div>
+                                            <div class="fw-semibold text-body small">Editor font size</div>
                                             <div class="text-secondary small">Default code viewing and editing size</div>
                                         </div>
                                         <select class="form-select form-select-sm bg-black text-body border rounded-0" id="settingEditorFontSize" style="width: 170px; border-color: #495057 !important; font-size: 0.8125rem;">
@@ -874,92 +809,68 @@
                                 </div>
                             </div>
 
-                            <!-- Section 3: Video Playback Preferences -->
+                            <!-- Video Playback -->
                             <div class="mb-4">
-                                <div class="settings-section-header">
-                                    <ion-icon name="videocam-outline"></ion-icon>
-                                    <span>Video Playback Preferences</span>
-                                </div>
+                                <div class="settings-section-heading-inline">Video</div>
                                 <div class="d-flex flex-column">
                                     <button type="button" class="settings-row-item" id="rowSettingAutoplay">
                                         <div>
-                                            <div class="fw-semibold text-body small">Default Autoplay</div>
-                                            <div class="text-secondary small">Automatically start playing when opening a video</div>
+                                            <div class="fw-semibold text-body small">Autoplay on open</div>
+                                            <div class="text-secondary small">Start playing automatically when opening a video</div>
                                         </div>
-                                        <label class="m3-switch" onclick="event.stopPropagation()">
-                                            <input type="checkbox" id="settingAutoplay" checked>
-                                            <span class="m3-switch-track">
-                                                <span class="m3-switch-thumb"></span>
-                                            </span>
-                                        </label>
+                                        <input type="checkbox" class="portal-checkbox" id="settingAutoplay" checked onclick="event.stopPropagation()">
                                     </button>
                                     <button type="button" class="settings-row-item" id="rowSettingControlsAutoHide">
                                         <div>
-                                            <div class="fw-semibold text-body small">Controls Auto-Hide</div>
-                                            <div class="text-secondary small">Slide out bottom controls overlay after 1 second of inactivity</div>
+                                            <div class="fw-semibold text-body small">Auto-hide controls</div>
+                                            <div class="text-secondary small">Slide out bottom controls after 1 second of inactivity</div>
                                         </div>
-                                        <label class="m3-switch" onclick="event.stopPropagation()">
-                                            <input type="checkbox" id="settingControlsAutoHide" checked>
-                                            <span class="m3-switch-track">
-                                                <span class="m3-switch-thumb"></span>
-                                            </span>
-                                        </label>
+                                        <input type="checkbox" class="portal-checkbox" id="settingControlsAutoHide" checked onclick="event.stopPropagation()">
                                     </button>
                                 </div>
                             </div>
 
-                            <!-- Section 4: File Browser -->
+                            <!-- File Browser -->
                             <div class="mb-4">
-                                <div class="settings-section-header">
-                                    <ion-icon name="folder-outline"></ion-icon>
-                                    <span>File Browser</span>
-                                </div>
+                                <div class="settings-section-heading-inline">File browser</div>
                                 <div class="d-flex flex-column">
                                     <button type="button" class="settings-row-item" id="rowSettingDblClickNav">
                                         <div>
-                                            <div class="fw-semibold text-body small">Double-Click to Open Folders</div>
+                                            <div class="fw-semibold text-body small">Double-click to open folders</div>
                                             <div class="text-secondary small">When off, a single click opens folders immediately</div>
                                         </div>
-                                        <label class="m3-switch" onclick="event.stopPropagation()">
-                                            <input type="checkbox" id="settingDblClickNav" checked>
-                                            <span class="m3-switch-track">
-                                                <span class="m3-switch-thumb"></span>
-                                            </span>
-                                        </label>
+                                        <input type="checkbox" class="portal-checkbox" id="settingDblClickNav" checked onclick="event.stopPropagation()">
                                     </button>
                                 </div>
                             </div>
 
-                            <!-- Section 5: About & System Host Information -->
+                            <!-- About & System -->
                             <div class="mb-4">
-                                <div class="settings-section-header">
-                                    <ion-icon name="information-circle-outline"></ion-icon>
-                                    <span>Host System &amp; Engine</span>
-                                </div>
+                                <div class="settings-section-heading-inline">About</div>
                                 <div class="d-flex flex-column">
                                     <div class="settings-row-item">
-                                        <span>PouchStream Version</span>
-                                        <span class="text-body fw-bold" id="settingsServerVersion">v2.0.0</span>
+                                        <span>PouchStream version</span>
+                                        <span class="text-body fw-semibold" id="settingsServerVersion">v2.0.0</span>
                                     </div>
                                     <div class="settings-row-item">
-                                        <span>Host Operating System</span>
-                                        <span class="text-body fw-bold" id="settingsHostOs">Android</span>
+                                        <span>Host operating system</span>
+                                        <span class="text-body fw-semibold" id="settingsHostOs">Android</span>
                                     </div>
                                     <div class="settings-row-item">
-                                        <span>Host Device Model</span>
+                                        <span>Host device model</span>
                                         <span class="text-body" id="settingsHostDevice">Generic Device</span>
                                     </div>
                                     <div class="settings-row-item">
-                                        <span>Server Engine</span>
+                                        <span>Server engine</span>
                                         <span class="text-body" id="settingsServerEngine">Native Embedded NanoHTTPD Daemon</span>
                                     </div>
                                     <div class="settings-row-item">
-                                        <span>System Architecture</span>
+                                        <span>System architecture</span>
                                         <span class="text-body font-monospace small" id="settingsHostArch">aarch64</span>
                                     </div>
                                     <div class="settings-row-item">
-                                        <span>Storage Capacity</span>
-                                        <span class="text-body fw-bold" id="settingsStorageCapacity">--</span>
+                                        <span>Storage capacity</span>
+                                        <span class="text-body fw-semibold tabular-nums" id="settingsStorageCapacity">--</span>
                                     </div>
                                 </div>
                             </div>
@@ -968,6 +879,48 @@
                     </div>
                 </div>
 
+                <!-- Full-Page Movie Mode View -->
+                <div id="contentMovieModeView" class="movie-mode d-none" role="dialog" aria-modal="true" aria-label="Movie Mode" aria-hidden="true">
+                    <div class="mm-shell">
+                        <header class="mm-header">
+                            <button type="button" class="mm-brand" data-mm-tab="home" title="Movie Mode home">
+                                <svg class="mm-brand-icon" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">
+                                    <path d="m132.992 48.756l-9.984 14.976l77.287 51.524c4.32-4.192 9.542-8.012 15.703-11.162zm246.016 0l-83.006 55.338c6.16 3.15 11.383 6.97 15.703 11.162l77.287-51.524zM256 113.244c-22 0-35.334 7.06-43.637 15.363c-4.703 4.704-7.58 9.97-9.316 14.637h105.906c-1.736-4.668-4.613-9.933-9.316-14.637c-8.303-8.303-21.637-15.363-43.637-15.363m-191.936 48c-5.044 0-11.106 2.784-15.697 7.37c-4.59 4.584-7.367 10.63-7.367 15.63v279h430V184.2c.026-5.457-2.764-11.393-7.227-15.87s-10.346-7.086-14.826-7.086zm30.295 23h257.745c10.374 0 20.79 6.818 26.776 16H112c-16 0-32 16-32 32v160c25.924-162.54 145.877-185.697 299.016-191.795c3.106 4.836 4.984 10.315 4.984 15.794v192c0 16-16 32-33.88 32H95.35c-15.35 0-31.35-16-31.35-32v-192c0-16 16-32 30.36-32zm328.663 7c13.7 0 25 11.3 25 25s-11.3 25-25 25s-25-11.3-25-25s11.3-25 25-25m-23.023 144h48v18h-48zm0 32h48v18h-48zm0 32h48v18h-48z" />
+                                </svg>
+                                <span>PouchStream</span>
+                            </button>
+
+                            <nav class="mm-nav" aria-label="Movie Mode sections">
+                                <button type="button" class="mm-nav-link is-active" data-mm-tab="home">Home</button>
+                                <button type="button" class="mm-nav-link" data-mm-tab="movies">Movies</button>
+                                <button type="button" class="mm-nav-link" data-mm-tab="recent">Recently Added</button>
+                                <button type="button" class="mm-nav-link" data-mm-tab="favorites">Favorites</button>
+                                <span class="mm-nav-indicator" aria-hidden="true"></span>
+                            </nav>
+
+                            <div class="mm-header-tools">
+                                <label class="mm-search" for="movieModeSearch">
+                                    <ion-icon name="search" aria-hidden="true"></ion-icon>
+                                    <input id="movieModeSearch" type="search" placeholder="Search videos" autocomplete="off" aria-label="Search videos">
+                                    <button type="button" class="mm-search-clear" data-mm-clear-search aria-label="Clear search" title="Clear search">
+                                        <ion-icon name="close-thick" aria-hidden="true"></ion-icon>
+                                    </button>
+                                </label>
+                                <button type="button" class="mm-exit" id="btnCloseMovieMode" title="Exit Movie Mode">
+                                    <ion-icon name="exit-outline" aria-hidden="true"></ion-icon>
+                                    <span>Exit</span>
+                                </button>
+                            </div>
+                        </header>
+
+                        <main class="mm-main" id="movieModeContent" tabindex="-1">
+                            <div class="mm-state">
+                                <span class="mm-spinner" aria-hidden="true"></span>
+                                <p>Loading your library…</p>
+                            </div>
+                        </main>
+                    </div>
+                </div>
                 <!-- Bottom-Docked Audio Player Bar - Slide In -->
                 <div id="bottomAudioPlayer" class="portal-audio-bar d-none flex-column flex-shrink-0" style="background-color: #070707; border-top: 1px solid #495057;">
                     <!-- Audio Progress / Scrubber Bar -->
@@ -1086,7 +1039,7 @@
             <div class="modal-content">
                 <div class="modal-header py-2 border-bottom">
                     <h1 class="modal-title fs-6 text-body" id="uploadModalTitle">Upload Files</h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="upload-dropzone mb-3" id="uploadDropzone">
@@ -1118,14 +1071,13 @@
         </div>
     </div>
 
-
     <!-- Rename Modal -->
     <div class="modal fade" id="renameModal" tabindex="-1" aria-labelledby="renameModalTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
             <div class="modal-content">
                 <div class="modal-header py-2 border-bottom">
                     <h1 class="modal-title fs-6 text-body" id="renameModalTitle">Rename</h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <label for="inputRename" class="form-label small text-secondary">New Name:</label>
@@ -1145,7 +1097,7 @@
             <div class="modal-content">
                 <div class="modal-header py-2 border-bottom">
                     <h1 class="modal-title fs-6 text-danger" id="deleteModalTitle">Confirm Removal</h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body small text-secondary">
                     Are you sure you want to delete <strong id="deleteItemName" class="text-body"></strong>? This cannot be undone.
@@ -1167,7 +1119,7 @@
                         <ion-icon name="information-circle" class="text-primary"></ion-icon>
                         <span id="propTitleText">Properties</span>
                     </h1>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-0">
                     <div class="d-flex align-items-center gap-3 p-3">
@@ -1195,6 +1147,68 @@
             </div>
         </div>
     </div>
+
+    <!-- Live Statistics Modal -->
+    <div class="modal fade" id="statsModal" tabindex="-1" aria-labelledby="statsModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2 px-3 border-bottom d-flex align-items-center justify-content-between">
+                    <h1 class="modal-title fs-6 text-body m-0" id="statsModalTitle">Server Statistics</h1>
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <button type="button" class="stats-refresh-btn" id="btnRefreshStats" title="Refresh metrics">
+                            <ion-icon name="reload"></ion-icon>
+                            <span>Refresh</span>
+                        </button>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                </div>
+                <div class="modal-body p-0">
+                    <div class="d-flex flex-column">
+                                    <!-- Server Overview Table -->
+                                    <table class="stats-overview-table">
+                                        <tbody>
+                                            <tr>
+                                                <td class="stats-label">Active clients</td>
+                                                <td class="stats-value" id="statActiveClients">0 active</td>
+                                                <td class="stats-label">Transfer speed</td>
+                                                <td class="stats-value" id="statCurrentSpeed">0 B/s</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="stats-label">Data served</td>
+                                                <td class="stats-value" id="statTotalData">0 B</td>
+                                                <td class="stats-label">Total requests</td>
+                                                <td class="stats-value tabular-nums" id="statTotalRequests">0</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="stats-label">Server uptime</td>
+                                                <td class="stats-value tabular-nums" id="statServerUptime" colspan="3">--</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+
+                                    <!-- Connected Clients List -->
+                                    <div class="stats-section-heading">Connected Clients</div>
+                                    <div id="statsClientsList" class="d-flex flex-column">
+                                        <div class="stats-empty-msg"><ion-icon name="tv"></ion-icon><span>No clients connected yet. Connect from another device on this network.</span></div>
+                                    </div>
+
+                                    <!-- Blocked IPs Section -->
+                                    <div id="statsBlockedSection" class="d-none">
+                                        <div class="stats-section-heading stats-section-heading--danger">Blocked IPs</div>
+                                        <div id="statsBlockedList" class="d-flex flex-column"></div>
+                                    </div>
+
+                                    <!-- Recent Requests Table -->
+                                    <div class="stats-section-heading">Recent Requests</div>
+                                    <div id="statsRecentRequestsList" class="d-flex flex-column">
+                                        <div class="stats-empty-msg"><ion-icon name="time"></ion-icon><span>No requests recorded yet.</span></div>
+                                    </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
     <!-- Fixed Toast Notification Stack -->
     <div class="toast-container-fixed" id="toastStack"></div>
@@ -1263,6 +1277,6 @@
     </div>
 
     <!-- Modular App Scripts -->
-    <script type="module" src="/js/app.js"></script>
+    <script type="module" src="/js/app.js?v=3"></script>
 </body>
 </html>

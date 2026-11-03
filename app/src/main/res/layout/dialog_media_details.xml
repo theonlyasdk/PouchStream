@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/details_heading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:text="@string/details_title"
+        android:textColor="@color/player_text_primary"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/details_row_name"
+        android:textColor="@color/player_row_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/details_name"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:textColor="@color/player_text_primary"
+        android:textSize="15sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/details_row_path"
+        android:textColor="@color/player_row_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/details_path"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:textColor="@color/player_text_primary"
+        android:textIsSelectable="true"
+        android:textSize="14sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/details_row_size"
+        android:textColor="@color/player_row_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/details_size"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:textColor="@color/player_text_primary"
+        android:textSize="15sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/details_row_duration"
+        android:textColor="@color/player_row_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/details_duration"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:textColor="@color/player_text_primary"
+        android:textSize="15sp" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/details_row_played"
+        android:textColor="@color/player_row_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/details_played"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/player_text_primary"
+        android:textSize="15sp" />
+</LinearLayout>

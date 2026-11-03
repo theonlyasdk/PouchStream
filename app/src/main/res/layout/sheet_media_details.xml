@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material 2 details bottom sheet: title, summary and scrollable metadata. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
+    android:fillViewport="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="20dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="24dp">
+
+        <TextView
+            android:id="@+id/sheet_details_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="3"
+            android:textColor="@color/media_sheet_text"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/sheet_details_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/media_sheet_icon"
+            android:textSize="13sp" />
+
+        <!-- Technical rows added at runtime; the shimmer skeleton shares this
+             space so the sheet never lays out at full height before animating. -->
+        <FrameLayout
+            android:id="@+id/sheet_details_loading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp">
+
+            <com.asdk.media.pouchstream.ShimmerSkeletonView
+                android:id="@+id/sheet_details_skeleton"
+                android:layout_width="match_parent"
+                android:layout_height="168dp" />
+
+            <LinearLayout
+                android:id="@+id/sheet_details_extra"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/details_row_path"
+            android:textColor="@color/media_sheet_icon"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/sheet_details_path"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/media_sheet_text"
+            android:textIsSelectable="true"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/details_row_played"
+            android:textColor="@color/media_sheet_icon"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/sheet_details_played"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/media_sheet_text"
+            android:textSize="13sp" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

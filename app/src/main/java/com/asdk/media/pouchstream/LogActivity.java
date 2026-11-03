@@ -3,6 +3,7 @@ package com.asdk.media.pouchstream;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Menu;
@@ -83,7 +84,20 @@ public class LogActivity extends AppCompatActivity implements AppLogger.LogListe
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
-        if (id == R.id.action_copy_logs) {
+        if (id == R.id.action_export_logs) {
+            String logs = AppLogger.getAllLogsText();
+            if (logs.isEmpty()) {
+                Toast.makeText(this, R.string.toast_logs_empty, Toast.LENGTH_SHORT).show();
+            } else {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_SUBJECT,
+                        getString(R.string.menu_export_logs) + " - " + getString(R.string.app_name));
+                send.putExtra(Intent.EXTRA_TEXT, logs);
+                startActivity(Intent.createChooser(send, getString(R.string.menu_export_logs)));
+            }
+            return true;
+        } else if (id == R.id.action_copy_logs) {
             String logs = AppLogger.getAllLogsText();
             if (!logs.isEmpty()) {
                 ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);

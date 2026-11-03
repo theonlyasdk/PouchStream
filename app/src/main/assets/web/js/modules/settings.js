@@ -2,12 +2,12 @@
  * PouchStream Settings Page Module
  * Controls application preferences, theme, font size, video playback preferences, and settings view toggling.
  */
-import { Editor } from '../editor.js';
-import { Player } from '../player.js';
-import { ImageViewer } from '../imageViewer.js';
-import { PdfViewer } from '../pdfViewer.js';
-import { AudioPlayer } from '../audioPlayer.js';
-import { initStatsMonitor, startStatsPolling, stopStatsPolling } from './stats.js';
+import { Editor } from '../editor.js?v=3';
+import { Player } from '../player.js?v=3';
+import { ImageViewer } from '../imageViewer.js?v=3';
+import { PdfViewer } from '../pdfViewer.js?v=3';
+import { AudioPlayer } from '../audioPlayer.js?v=3';
+import { initStatsMonitor } from './stats.js?v=3';
 
 let _onPollingRateChange = null;
 
@@ -124,6 +124,13 @@ export function setupSettingsPage(options = {}) {
             const saved = localStorage.getItem('ui.nav:double_click_nav');
             if (saved !== null) {
                 chkDblClickNav.checked = saved === 'true';
+            } else {
+                const isTouchOrMobile = (typeof window !== 'undefined') && (
+                    window.innerWidth < 768 ||
+                    'ontouchstart' in window ||
+                    (navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
+                );
+                chkDblClickNav.checked = !isTouchOrMobile;
             }
         } catch (_) {}
 
@@ -180,12 +187,16 @@ export function openSettingsView() {
     if (settingsView) {
         settingsView.classList.remove('d-none');
         settingsView.classList.add('d-flex');
-        startStatsPolling();
+    }
+
+    const btnSettings = document.getElementById('btnSidebarSettings');
+    if (btnSettings) {
+        document.querySelectorAll('.sidebar-link[data-category]').forEach(l => l.classList.remove('active'));
+        btnSettings.classList.add('active');
     }
 }
 
 export function closeSettingsView() {
-    stopStatsPolling();
     const workspaceView = document.getElementById('workspaceView');
     const toolbar = document.getElementById('portalToolbar');
     const settingsView = document.getElementById('contentSettingsView');

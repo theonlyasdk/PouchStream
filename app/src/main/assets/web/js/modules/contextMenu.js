@@ -2,14 +2,14 @@
  * Context Menu Orchestrator
  * Manages right-click context menus for table rows and empty workspace areas.
  */
-import { Api } from '../api.js';
-import { State } from '../state.js';
-import { UI } from '../ui.js';
-import { ImageViewer } from '../imageViewer.js';
-import { PdfViewer } from '../pdfViewer.js';
-import { AudioPlayer } from '../audioPlayer.js';
-import { Player } from '../player.js';
-import { Editor } from '../editor.js';
+import { Api } from '../api.js?v=3';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
+import { ImageViewer } from '../imageViewer.js?v=3';
+import { PdfViewer } from '../pdfViewer.js?v=3';
+import { AudioPlayer } from '../audioPlayer.js?v=3';
+import { Player } from '../player.js?v=3';
+import { Editor } from '../editor.js?v=3';
 
 let contextMenuItem = null;
 

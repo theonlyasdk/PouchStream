@@ -14,6 +14,7 @@ Lightweight local file server for Android — stream and manage files over Wi-Fi
 ```bash
 # dev web server (Windows)
 python tools/dev_server.py      # http://localhost:8080  shared: testdata/dev_sample_data
+# optional: python tools/dev_server.py --port 8090 --ffmpeg "C:\path\to\ffmpeg.exe"
 # or
 tools/run_dev_server.bat
 

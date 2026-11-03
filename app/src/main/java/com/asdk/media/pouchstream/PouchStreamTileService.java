@@ -12,12 +12,9 @@ import android.service.quicksettings.TileService;
 import android.text.TextUtils;
 import android.widget.Toast;
 
-import androidx.annotation.RequiresApi;
-
 /**
  * Quick Settings Tile to view status and toggle the PouchStream server.
  */
-@RequiresApi(api = Build.VERSION_CODES.N)
 public class PouchStreamTileService extends TileService {
 
     @Override
@@ -38,15 +35,7 @@ public class PouchStreamTileService extends TileService {
             SharedPreferences prefs = getSharedPreferences(ServerService.PREFS_NAME, MODE_PRIVATE);
             String folderUri = prefs.getString(ServerService.KEY_FOLDER_URI, null);
             if (TextUtils.isEmpty(folderUri)) {
-                Intent launchIntent = new Intent(this, MainActivity.class);
-                launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    PendingIntent pendingIntent = PendingIntent.getActivity(
-                            this, 0, launchIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                    startActivityAndCollapse(pendingIntent);
-                } else {
-                    startActivityAndCollapse(launchIntent);
-                }
+                openMainActivity();
                 Toast.makeText(this, R.string.toast_select_folder_first, Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -65,9 +54,27 @@ public class PouchStreamTileService extends TileService {
         updateTileState();
     }
 
+    // API 24-33 has no supported way to collapse the Quick Settings panel,
+    // so those devices simply open the app and keep the panel open.
+    private void openMainActivity() {
+        Intent launchIntent = new Intent(this, MainActivity.class);
+        launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                    this, 0, launchIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            startActivityAndCollapse(pendingIntent);
+            return;
+        }
+        startActivity(launchIntent);
+    }
+
     private void updateTileState() {
         Tile tile = getQsTile();
-        if (tile == null) return;
+
+        if (tile == null) {
+            return;
+        }
 
         boolean isRunning = ServerService.isRunning();
         if (isRunning) {
@@ -92,7 +99,7 @@ public class PouchStreamTileService extends TileService {
      * Request the system to update the Quick Settings tile if available.
      */
     public static void updateTile(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && context != null) {
+        if (context != null) {
             try {
                 requestListeningState(context.getApplicationContext(),
                         new ComponentName(context.getApplicationContext(), PouchStreamTileService.class));

@@ -8,9 +8,11 @@ import android.util.Base64;
 
 import androidx.documentfile.provider.DocumentFile;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
@@ -19,6 +21,7 @@ import java.io.PipedInputStream;
 import java.io.PipedOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -32,28 +35,46 @@ import fi.iki.elonen.NanoHTTPD;
 
 public class PouchServer extends NanoHTTPD {
 
+    /** Hard cap for request bodies buffered in memory by JSON endpoints (5 MiB). */
+    static final int MAX_REQUEST_BODY_BYTES = 5 * 1024 * 1024;
+
+    /** Raised when a request body exceeds {@link #MAX_REQUEST_BODY_BYTES}. */
+    static class PayloadTooLargeException extends Exception {
+        PayloadTooLargeException() {
+            super("Request body exceeds " + MAX_REQUEST_BODY_BYTES + " bytes");
+        }
+    }
+
     private final Context context;
     private final StorageHelper storageHelper;
+    private final WebThumbnailCache thumbnails;
     private final int port;
 
     public PouchServer(Context context, StorageHelper storageHelper, int port) {
         super(port);
         this.context = context.getApplicationContext();
         this.storageHelper = storageHelper;
+        this.thumbnails = new WebThumbnailCache(this.context);
         this.port = port;
     }
 
     private boolean isAuthorized(IHTTPSession session) {
         SharedPreferences prefs = context.getSharedPreferences(ServerService.PREFS_NAME, Context.MODE_PRIVATE);
         boolean enabled = prefs.getBoolean(ServerService.KEY_AUTH_ENABLED, false);
-        if (!enabled) return true;
+        if (!enabled) {
+            return true;
+        }
         String auth = session.getHeaders().get("authorization");
-        if (auth == null || !auth.startsWith("Basic ")) return false;
+        if (auth == null || !auth.startsWith("Basic ")) {
+            return false;
+        }
         String b64 = auth.substring(6).trim();
         try {
             String decoded = new String(Base64.decode(b64, Base64.DEFAULT), StandardCharsets.UTF_8);
             int colon = decoded.indexOf(':');
-            if (colon <= 0) return false;
+            if (colon <= 0) {
+                return false;
+            }
             String user = decoded.substring(0, colon);
             String pass = decoded.substring(colon + 1);
             String expUser = prefs.getString(ServerService.KEY_AUTH_USER, "");
@@ -94,6 +115,16 @@ public class PouchServer extends NanoHTTPD {
             return forbidden;
         }
 
+        // Temporary kick: refuse everything during the cooldown so active streams drop.
+        long kickRemainingMs = ServerStatsManager.getKickRemainingMs(clientIp);
+        if (kickRemainingMs > 0) {
+            Response kicked = errorResponse(Response.Status.FORBIDDEN,
+                    "Disconnected by the server administrator");
+            kicked.addHeader("Retry-After", String.valueOf(Math.max(1L, kickRemainingMs / 1000L)));
+            addCorsHeaders(kicked);
+            return kicked;
+        }
+
         // Handle CORS preflight
         if (Method.OPTIONS.equals(method)) {
             Response response = newFixedLengthResponse(Response.Status.OK, MIME_PLAINTEXT, "");
@@ -122,6 +153,12 @@ public class PouchServer extends NanoHTTPD {
             wrapResponseWithStats(response, clientIp, userAgent, method.name(), uri, startTime);
             addCorsHeaders(response);
             return response;
+        } catch (PayloadTooLargeException e) {
+            Response errResponse = errorResponse(Response.Status.PAYLOAD_TOO_LARGE,
+                    "Request body too large (max 5 MB)");
+            wrapResponseWithStats(errResponse, clientIp, userAgent, method.name(), uri, startTime);
+            addCorsHeaders(errResponse);
+            return errResponse;
         } catch (Exception e) {
             AppLogger.log("HTTP", "Error processing " + method + " " + sanitizePath(uri), e);
             JSONObject err = new JSONObject();
@@ -137,7 +174,9 @@ public class PouchServer extends NanoHTTPD {
 
     private void wrapResponseWithStats(Response response, String ip, String userAgent,
                                        String method, String path, long startTime) {
-        if (response == null) return;
+        if (response == null) {
+            return;
+        }
         InputStream origData = response.getData();
         int statusCode = response.getStatus() != null ? response.getStatus().getRequestStatus() : 200;
 
@@ -163,6 +202,25 @@ public class PouchServer extends NanoHTTPD {
 
     private Response handleApi(IHTTPSession session, String uri) throws Exception {
         Map<String, String> parms = session.getParms();
+
+        // Reject oversized bodies before NanoHTTPD buffers them. Uploads are
+        // exempt because file parts are spooled to disk, not read into memory.
+        Method requestMethod = session.getMethod();
+        if (!"/api/upload".equals(uri)
+                && (Method.POST.equals(requestMethod) || Method.PUT.equals(requestMethod))) {
+            String contentLength = session.getHeaders().get("content-length");
+            if (contentLength != null) {
+                try {
+                    if (Long.parseLong(contentLength.trim()) > MAX_REQUEST_BODY_BYTES) {
+                        return errorResponse(Response.Status.PAYLOAD_TOO_LARGE,
+                                "Request body too large (max 5 MB)");
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Malformed length: let NanoHTTPD reject it or the bounded
+                    // read below stop it.
+                }
+            }
+        }
 
         switch (uri) {
             case "/api/info": {
@@ -207,7 +265,9 @@ public class PouchServer extends NanoHTTPD {
             }
 
             case "/api/block_ip": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 String targetIp = parms.get("ip");
                 if (TextUtils.isEmpty(targetIp)) {
                     return errorResponse(Response.Status.BAD_REQUEST, "Missing ip parameter");
@@ -220,7 +280,9 @@ public class PouchServer extends NanoHTTPD {
             }
 
             case "/api/unblock_ip": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 String targetIp = parms.get("ip");
                 if (TextUtils.isEmpty(targetIp)) {
                     return errorResponse(Response.Status.BAD_REQUEST, "Missing ip parameter");
@@ -229,6 +291,30 @@ public class PouchServer extends NanoHTTPD {
                 JSONObject res = new JSONObject();
                 res.put("success", true);
                 res.put("unblockedIp", targetIp);
+                return jsonResponse(res);
+            }
+
+            case "/api/kick_ip": {
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
+                String targetIp = parms.get("ip");
+                if (TextUtils.isEmpty(targetIp)) {
+                    return errorResponse(Response.Status.BAD_REQUEST, "Missing ip parameter");
+                }
+                long cooldownMs = ServerStatsManager.KICK_COOLDOWN_MS;
+                String secondsParam = parms.get("seconds");
+                if (!TextUtils.isEmpty(secondsParam)) {
+                    try {
+                        cooldownMs = Math.max(5L, Math.min(300L, Long.parseLong(secondsParam.trim()))) * 1000L;
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+                ServerStatsManager.kickIp(targetIp, cooldownMs);
+                JSONObject res = new JSONObject();
+                res.put("success", true);
+                res.put("kickedIp", targetIp);
+                res.put("cooldownSeconds", cooldownMs / 1000L);
                 return jsonResponse(res);
             }
 
@@ -258,7 +344,13 @@ public class PouchServer extends NanoHTTPD {
                 if (TextUtils.isEmpty(path)) {
                     return errorResponse(Response.Status.BAD_REQUEST, "Missing path parameter");
                 }
-                String content = storageHelper.readFileToString(path);
+                String content;
+                try {
+                    content = storageHelper.readFileToString(path);
+                } catch (StorageHelper.FileTooLargeException e) {
+                    return errorResponse(Response.Status.PAYLOAD_TOO_LARGE,
+                            "File too large to read (max 5 MB)");
+                }
                 JSONObject res = new JSONObject();
                 res.put("path", path);
                 res.put("content", content);
@@ -266,13 +358,15 @@ public class PouchServer extends NanoHTTPD {
             }
 
             case "/api/save": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 if (!Method.POST.equals(session.getMethod())) {
                     return errorResponse(Response.Status.METHOD_NOT_ALLOWED, "POST required");
                 }
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
-                String postData = files.get("postData");
+                String postData = readJsonBody(session, files);
 
                 String path = null;
                 String content = null;
@@ -286,8 +380,12 @@ public class PouchServer extends NanoHTTPD {
                         // fallback to parms
                     }
                 }
-                if (path == null) path = session.getParms().get("path");
-                if (content == null) content = session.getParms().get("content");
+                if (path == null) {
+                    path = session.getParms().get("path");
+                }
+                if (content == null) {
+                    content = session.getParms().get("content");
+                }
 
                 if (TextUtils.isEmpty(path) || content == null) {
                     return errorResponse(Response.Status.BAD_REQUEST, "Missing path or content");
@@ -305,8 +403,14 @@ public class PouchServer extends NanoHTTPD {
                 return handleStream(session);
             }
 
+            case "/api/thumbnail": {
+                return handleThumbnail(session);
+            }
+
             case "/api/upload": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 if (!Method.POST.equals(session.getMethod())) {
                     return errorResponse(Response.Status.METHOD_NOT_ALLOWED, "POST required");
                 }
@@ -314,10 +418,16 @@ public class PouchServer extends NanoHTTPD {
                 session.parseBody(files);
 
                 String targetPath = session.getParms().get("path");
-                if (targetPath == null) targetPath = "";
+                if (targetPath == null) {
+                    targetPath = "";
+                }
                 targetPath = targetPath.replace('\\', '/').trim();
-                while (targetPath.startsWith("/")) targetPath = targetPath.substring(1);
-                while (targetPath.endsWith("/")) targetPath = targetPath.substring(0, targetPath.length() - 1);
+                while (targetPath.startsWith("/")) {
+                    targetPath = targetPath.substring(1);
+                }
+                while (targetPath.endsWith("/")) {
+                    targetPath = targetPath.substring(0, targetPath.length() - 1);
+                }
 
                 // NanoHTTPD puts uploaded files into temp paths mapped by part name
                 int uploadedCount = 0;
@@ -331,7 +441,9 @@ public class PouchServer extends NanoHTTPD {
                         rawName = partName;
                     }
                     rawName = rawName.replace('\\', '/').trim();
-                    while (rawName.startsWith("/")) rawName = rawName.substring(1);
+                    while (rawName.startsWith("/")) {
+                        rawName = rawName.substring(1);
+                    }
 
                     // Separate relative subfolder from leaf filename
                     String fileDir = targetPath;
@@ -345,8 +457,12 @@ public class PouchServer extends NanoHTTPD {
                             fileDir = targetPath + "/" + subDir;
                         }
                     }
-                    while (fileDir.startsWith("/")) fileDir = fileDir.substring(1);
-                    while (fileDir.endsWith("/")) fileDir = fileDir.substring(0, fileDir.length() - 1);
+                    while (fileDir.startsWith("/")) {
+                        fileDir = fileDir.substring(1);
+                    }
+                    while (fileDir.endsWith("/")) {
+                        fileDir = fileDir.substring(0, fileDir.length() - 1);
+                    }
 
                     if (tempFilePath != null) {
                         File tempFile = new File(tempFilePath);
@@ -386,7 +502,9 @@ public class PouchServer extends NanoHTTPD {
             }
 
             case "/api/create_folder": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
                 String parentPath = session.getParms().get("path");
@@ -401,7 +519,9 @@ public class PouchServer extends NanoHTTPD {
             }
 
             case "/api/create_file": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
                 String parentPath = session.getParms().get("path");
@@ -416,7 +536,9 @@ public class PouchServer extends NanoHTTPD {
             }
 
             case "/api/delete": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
                 String path = session.getParms().get("path");
@@ -430,7 +552,9 @@ public class PouchServer extends NanoHTTPD {
             }
 
             case "/api/rename": {
-                if (isReadOnlyEnabled()) return readOnlyResponse();
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
                 String path = session.getParms().get("path");
@@ -442,6 +566,177 @@ public class PouchServer extends NanoHTTPD {
                 JSONObject res = new JSONObject();
                 res.put("success", renamed);
                 return jsonResponse(res);
+            }
+
+            case "/api/watch-state": {
+                Method method = session.getMethod();
+
+                // GET: whole document — entries map keyed by relative path.
+                if (Method.GET.equals(method) || Method.HEAD.equals(method)) {
+                    JSONObject entries = WatchStateStore.getAllEntries(context);
+                    long updatedAt = 0L;
+                    java.util.Iterator<String> iterator = entries.keys();
+                    while (iterator.hasNext()) {
+                        String key = iterator.next();
+                        JSONObject entry = entries.optJSONObject(key);
+                        if (entry != null) {
+                            updatedAt = Math.max(updatedAt, entry.optLong("updatedAt", 0L));
+                        }
+                    }
+                    JSONObject res = new JSONObject();
+                    res.put("success", true);
+                    res.put("entries", entries);
+                    res.put("conflicts", WatchStateStore.getConflicts(context));
+                    res.put("updatedAt", updatedAt);
+                    return jsonResponse(res);
+                }
+
+                // POST/PUT: single entry JSON or {"entries":[...]} batch.
+                if (Method.POST.equals(method) || Method.PUT.equals(method)) {
+                    if (isReadOnlyEnabled()) {
+                        return readOnlyResponse();
+                    }
+                    Map<String, String> files = new HashMap<>();
+                    session.parseBody(files);
+                    String postData = readJsonBody(session, files);
+                    if (TextUtils.isEmpty(postData)) {
+                        return errorResponse(Response.Status.BAD_REQUEST, "JSON body required");
+                    }
+                    JSONObject body;
+                    try {
+                        body = new JSONObject(postData);
+                    } catch (Exception e) {
+                        return errorResponse(Response.Status.BAD_REQUEST, "Invalid JSON body");
+                    }
+
+                    List<JSONObject> incoming = new ArrayList<>();
+                    if (body.has("entries") && body.opt("entries") instanceof JSONArray) {
+                        JSONArray list = body.optJSONArray("entries");
+                        for (int i = 0; list != null && i < list.length(); i++) {
+                            JSONObject entry = list.optJSONObject(i);
+                            if (entry != null) {
+                                incoming.add(entry);
+                            }
+                        }
+                    } else {
+                        incoming.add(body);
+                    }
+                    if (incoming.isEmpty()) {
+                        return errorResponse(Response.Status.BAD_REQUEST, "No watch-state entries supplied");
+                    }
+                    int applied = WatchStateStore.mergeEntries(context, incoming);
+                    JSONObject res = new JSONObject();
+                    res.put("success", true);
+                    res.put("applied", applied);
+                    return jsonResponse(res);
+                }
+
+                // DELETE: drop one entry (?path=Movies/movie.mp4).
+                if (Method.DELETE.equals(method)) {
+                    if (isReadOnlyEnabled()) {
+                        return readOnlyResponse();
+                    }
+                    String path = parms.get("path");
+                    if (TextUtils.isEmpty(path)) {
+                        return errorResponse(Response.Status.BAD_REQUEST, "Missing path parameter");
+                    }
+                    boolean removed = WatchStateStore.deleteEntry(context, path);
+                    JSONObject res = new JSONObject();
+                    res.put("success", removed);
+                    res.put("path", path);
+                    return jsonResponse(res);
+                }
+
+                return errorResponse(Response.Status.METHOD_NOT_ALLOWED, "Use GET, PUT/POST or DELETE");
+            }
+
+            case "/api/watch-state/resolve": {
+                if (!Method.POST.equals(session.getMethod()) && !Method.PUT.equals(session.getMethod())) {
+                    return errorResponse(Response.Status.METHOD_NOT_ALLOWED, "Use POST or PUT");
+                }
+                if (isReadOnlyEnabled()) {
+                    return readOnlyResponse();
+                }
+                Map<String, String> files = new HashMap<>();
+                session.parseBody(files);
+                String postData = readJsonBody(session, files);
+                if (TextUtils.isEmpty(postData)) {
+                    return errorResponse(Response.Status.BAD_REQUEST, "JSON body required");
+                }
+                JSONObject body;
+                try {
+                    body = new JSONObject(postData);
+                } catch (Exception e) {
+                    return errorResponse(Response.Status.BAD_REQUEST, "Invalid JSON body");
+                }
+                String path = body.optString("path");
+                String source = body.optString("source", WatchStateStore.SOURCE_WEB);
+                if (TextUtils.isEmpty(path)) {
+                    return errorResponse(Response.Status.BAD_REQUEST, "Missing path");
+                }
+                if (!WatchStateStore.SOURCE_PHONE.equals(source)
+                        && !WatchStateStore.SOURCE_WEB.equals(source)) {
+                    return errorResponse(Response.Status.BAD_REQUEST, "source must be phone or web");
+                }
+                JSONObject entry = WatchStateStore.resolveConflict(context, path, source);
+                if (entry == null) {
+                    return errorResponse(Response.Status.NOT_FOUND, "No watch state for this file");
+                }
+                JSONObject res = new JSONObject();
+                res.put("success", true);
+                res.put("source", source);
+                res.put("entry", entry);
+                return jsonResponse(res);
+            }
+
+            case "/api/player-settings": {
+                Method method = session.getMethod();
+
+                if (Method.GET.equals(method) || Method.HEAD.equals(method)) {
+                    JSONObject settings = PlayerSettingsStore.toApiJson(context);
+                    settings.put(PlayerSettingsStore.KEY_UPDATED_AT, System.currentTimeMillis());
+                    JSONArray advanced = new JSONArray();
+                    for (String key : PlayerSettingsStore.ADVANCED_KEYS) {
+                        advanced.put(key);
+                    }
+                    JSONObject res = new JSONObject();
+                    res.put("success", true);
+                    res.put("settings", settings);
+                    // Which settings the phone hides behind its Advanced screen.
+                    res.put("advanced", advanced);
+                    return jsonResponse(res);
+                }
+
+                if (Method.POST.equals(method) || Method.PUT.equals(method)) {
+                    if (isReadOnlyEnabled()) {
+                        return readOnlyResponse();
+                    }
+                    Map<String, String> files = new HashMap<>();
+                    session.parseBody(files);
+                    String postData = readJsonBody(session, files);
+                    if (TextUtils.isEmpty(postData)) {
+                        return errorResponse(Response.Status.BAD_REQUEST, "JSON body required");
+                    }
+                    JSONObject body;
+                    try {
+                        body = new JSONObject(postData);
+                    } catch (Exception e) {
+                        return errorResponse(Response.Status.BAD_REQUEST, "Invalid JSON body");
+                    }
+                    if (body.has("settings") && body.opt("settings") instanceof JSONObject) {
+                        body = body.optJSONObject("settings");
+                    }
+                    int applied = PlayerSettingsStore.applyPatch(context, body);
+                    JSONObject settings = PlayerSettingsStore.toApiJson(context);
+                    settings.put(PlayerSettingsStore.KEY_UPDATED_AT, System.currentTimeMillis());
+                    JSONObject res = new JSONObject();
+                    res.put("success", true);
+                    res.put("applied", applied);
+                    res.put("settings", settings);
+                    return jsonResponse(res);
+                }
+
+                return errorResponse(Response.Status.METHOD_NOT_ALLOWED, "Use GET or PUT/POST");
             }
 
             case "/api/zip": {
@@ -505,7 +800,9 @@ public class PouchServer extends NanoHTTPD {
                 if (!pathsList.isEmpty()) {
                     for (String itemRelPath : pathsList) {
                         DocumentFile itemDoc = storageHelper.findByRelativePath(itemRelPath);
-                        if (itemDoc == null || !itemDoc.exists()) continue;
+                        if (itemDoc == null || !itemDoc.exists()) {
+                            continue;
+                        }
                         if (itemDoc.isDirectory()) {
                             zipDirectoryRecursively(itemDoc, itemDoc.getName() + "/", zos, addedEntries);
                         } else {
@@ -518,7 +815,9 @@ public class PouchServer extends NanoHTTPD {
                         if (children != null) {
                             for (DocumentFile child : children) {
                                 String name = child.getName();
-                                if (name == null || name.startsWith(".")) continue;
+                                if (name == null || name.startsWith(".")) {
+                                    continue;
+                                }
                                 if (child.isDirectory()) {
                                     zipDirectoryRecursively(child, name + "/", zos, addedEntries);
                                 } else {
@@ -548,7 +847,9 @@ public class PouchServer extends NanoHTTPD {
     }
 
     private void zipFile(DocumentFile doc, String entryName, ZipOutputStream zos, Set<String> addedEntries) throws Exception {
-        if (addedEntries.contains(entryName)) return;
+        if (addedEntries.contains(entryName)) {
+            return;
+        }
         addedEntries.add(entryName);
         ZipEntry entry = new ZipEntry(entryName);
         long lastMod = doc.lastModified();
@@ -576,16 +877,83 @@ public class PouchServer extends NanoHTTPD {
             zos.closeEntry();
         }
         DocumentFile[] children = dir.listFiles();
-        if (children == null) return;
+        if (children == null) {
+            return;
+        }
         for (DocumentFile child : children) {
             String name = child.getName();
-            if (name == null || name.startsWith(".")) continue;
+            if (name == null || name.startsWith(".")) {
+                continue;
+            }
             String childPath = dirPrefix + name;
             if (child.isDirectory()) {
                 zipDirectoryRecursively(child, childPath + "/", zos, addedEntries);
             } else {
                 zipFile(child, childPath, zos, addedEntries);
             }
+        }
+    }
+
+    /**
+     * Serves a server-generated JPEG poster for a video. The first request
+     * extracts a frame on the phone; later requests hit the disk cache.
+     */
+    private Response handleThumbnail(IHTTPSession session) {
+        Map<String, String> parms = session.getParms();
+        String path = parms.get("path");
+        if (TextUtils.isEmpty(path)) {
+            return errorResponse(Response.Status.BAD_REQUEST, "Missing path");
+        }
+        DocumentFile doc = storageHelper.findByRelativePath(path);
+        if (doc == null || !doc.isFile()) {
+            return errorResponse(Response.Status.NOT_FOUND, "File not found");
+        }
+        String name = doc.getName();
+        String mime = StorageHelper.getMimeType(name, doc.getType());
+        if (!isVideoFile(name, mime)) {
+            return errorResponse(Response.Status.BAD_REQUEST, "Not a video file");
+        }
+        File thumb = thumbnails.getThumbnail(doc, path,
+                WebThumbnailCache.normalizeWidth(parms.get("w")));
+        if (thumb == null) {
+            return errorResponse(Response.Status.NOT_FOUND, "Thumbnail unavailable");
+        }
+        try {
+            FileInputStream in = new FileInputStream(thumb);
+            Response res = newFixedLengthResponse(Response.Status.OK, "image/jpeg",
+                    in, thumb.length());
+            res.addHeader("Cache-Control", "public, max-age=86400");
+            return res;
+        } catch (Exception e) {
+            return errorResponse(Response.Status.INTERNAL_ERROR, "Cannot read thumbnail");
+        }
+    }
+
+    private static boolean isVideoFile(String name, String mime) {
+        if (mime != null && mime.startsWith("video/")) {
+            return true;
+        }
+        switch (StorageHelper.getFileExtension(name)) {
+            case "mp4":
+            case "m4v":
+            case "mkv":
+            case "webm":
+            case "mov":
+            case "avi":
+            case "wmv":
+            case "flv":
+            case "mpg":
+            case "mpeg":
+            case "ts":
+            case "m2ts":
+            case "3gp":
+            case "3g2":
+            case "vob":
+            case "ogv":
+            case "divx":
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -717,13 +1085,16 @@ public class PouchServer extends NanoHTTPD {
                     long skipped = 0;
                     while (skipped < start) {
                         long s = fis.skip(start - skipped);
-                        if (s <= 0) break;
+                        if (s <= 0) {
+                            break;
+                        }
                         skipped += s;
                     }
                 }
 
                 BoundedInputStream boundedStream = new BoundedInputStream(fis, contentLength);
-                Response res = newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mime, boundedStream, contentLength);
+                Response res = newFixedLengthResponse(Response.Status.PARTIAL_CONTENT, mime,
+                        new KickAwareInputStream(boundedStream, session.getRemoteIpAddress()), contentLength);
                 res.addHeader("Content-Range", "bytes " + start + "-" + end + "/" + fileLen);
                 res.addHeader("Accept-Ranges", "bytes");
                 res.addHeader("Content-Length", String.valueOf(contentLength));
@@ -735,7 +1106,8 @@ public class PouchServer extends NanoHTTPD {
 
             // Full content request (200 OK) - AutoCloseInputStream closes pfd when stream is closed
             ParcelFileDescriptor.AutoCloseInputStream fis = new ParcelFileDescriptor.AutoCloseInputStream(pfd);
-            Response res = newFixedLengthResponse(Response.Status.OK, mime, fis, fileLen);
+            Response res = newFixedLengthResponse(Response.Status.OK, mime,
+                    new KickAwareInputStream(fis, session.getRemoteIpAddress()), fileLen);
             res.addHeader("Accept-Ranges", "bytes");
             res.addHeader("Content-Length", String.valueOf(fileLen));
             if (isDownload) {
@@ -763,13 +1135,21 @@ public class PouchServer extends NanoHTTPD {
             InputStream is = context.getAssets().open("web/" + assetPath);
             String mime = StorageHelper.getMimeType(assetPath, "application/octet-stream");
             int available = is.available();
-            return newFixedLengthResponse(Response.Status.OK, mime, is, available);
+            Response res = newFixedLengthResponse(Response.Status.OK, mime, is, available);
+            res.addHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+            res.addHeader("Pragma", "no-cache");
+            res.addHeader("Expires", "0");
+            return res;
         } catch (Exception e) {
             // If asset not found and not a file extension, fallback to index.html (SPA)
             if (!assetPath.contains(".")) {
                 try {
                     InputStream is = context.getAssets().open("web/index.html");
-                    return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", is, is.available());
+                    Response fb = newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", is, is.available());
+                    fb.addHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+                    fb.addHeader("Pragma", "no-cache");
+                    fb.addHeader("Expires", "0");
+                    return fb;
                 } catch (Exception ignored) {}
             }
             return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Asset not found: " + uri);
@@ -783,11 +1163,57 @@ public class PouchServer extends NanoHTTPD {
     }
 
     private String sanitizePath(String path) {
-        if (path == null) return "/";
+        if (path == null) {
+            return "/";
+        }
         // Strip query, limit length to avoid log injection, keep only safe chars
         String s = path.split("\\?")[0];
-        if (s.length() > 100) s = s.substring(0, 100);
+        if (s.length() > 100) {
+            s = s.substring(0, 100);
+        }
         return s.replaceAll("[\\r\\n]", "_");
+    }
+
+    /**
+     * NanoHTTPD 2.3.1 only fills "postData" for POST bodies; a PUT body is
+     * spooled to a temp file and exposed under "content" instead. Reading both
+     * (plus the raw stream as a fallback) keeps JSON writes working for every
+     * method, which matters for watch-state sync from the portal.
+     */
+    private static String readJsonBody(IHTTPSession session, Map<String, String> files) throws Exception {
+        String postData = files.get("postData");
+        if (!TextUtils.isEmpty(postData)) {
+            return postData;
+        }
+        String tempPath = files.get("content");
+        if (!TextUtils.isEmpty(tempPath)) {
+            File temp = new File(tempPath);
+            if (temp.isFile() && temp.length() > 0L) {
+                if (temp.length() > MAX_REQUEST_BODY_BYTES) {
+                    throw new PayloadTooLargeException();
+                }
+                try (InputStream in = new FileInputStream(temp)) {
+                    return new String(readAll(in), StandardCharsets.UTF_8);
+                }
+            }
+        }
+        InputStream in = session.getInputStream();
+        return in == null ? null : new String(readAll(in), StandardCharsets.UTF_8);
+    }
+
+    static byte[] readAll(InputStream in) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            total += read;
+            if (total > MAX_REQUEST_BODY_BYTES) {
+                throw new PayloadTooLargeException();
+            }
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
     }
 
     private Response jsonResponse(JSONObject json) {

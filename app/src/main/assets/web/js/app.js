@@ -1,21 +1,22 @@
-import { setupWorkspaceDrop } from './modules/uploader.js';
-import { setupContextMenu, showRowContextMenu } from './modules/contextMenu.js';
-import { setupDragSelection, setupKeyboardNavigation, getActiveRenameDismiss } from './modules/selection.js';
-import { initFileOperations, promptRename, promptDelete } from './modules/fileOperations.js';
-import { setupSettingsPage, openSettingsView, closeSettingsView } from './modules/settings.js';
-import { setupBulkActions, setupKeyboardHelp } from './modules/bulkActions.js';
-import { setupUploadDialog } from './modules/uploadDialog.js';
+import { setupWorkspaceDrop } from './modules/uploader.js?v=3';
+import { setupContextMenu, showRowContextMenu } from './modules/contextMenu.js?v=3';
+import { setupDragSelection, setupKeyboardNavigation, getActiveRenameDismiss } from './modules/selection.js?v=3';
+import { initFileOperations, promptRename, promptDelete } from './modules/fileOperations.js?v=3';
+import { setupSettingsPage, openSettingsView, closeSettingsView } from './modules/settings.js?v=3';
+import { openMovieModeView, closeMovieModeView, shouldReopenMovieModeAfterPlayer } from './modules/movieMode.js?v=3';
+import { setupBulkActions, setupKeyboardHelp } from './modules/bulkActions.js?v=3';
+import { setupUploadDialog } from './modules/uploadDialog.js?v=3';
 /**
  * PouchStream Main Orchestration Module
  */
-import { Api } from './api.js';
-import { State } from './state.js';
-import { UI } from './ui.js';
-import { Editor } from './editor.js';
-import { Player } from './player.js';
-import { ImageViewer } from './imageViewer.js';
-import { AudioPlayer } from './audioPlayer.js';
-import { PdfViewer } from './pdfViewer.js';
+import { Api } from './api.js?v=3';
+import { State } from './state.js?v=3';
+import { UI } from './ui.js?v=3';
+import { Editor } from './editor.js?v=3';
+import { Player } from './player.js?v=3';
+import { ImageViewer } from './imageViewer.js?v=3';
+import { AudioPlayer } from './audioPlayer.js?v=3';
+import { PdfViewer } from './pdfViewer.js?v=3';
 
 let pollTimer = null;
 let uploadModalInstance = null;
@@ -59,7 +60,9 @@ async function initApp() {
         deleteModalInstance
     });
     Editor.init(() => navigateTo(State.currentPath, true, false));
-    Player.init();
+    Player.init(() => {
+        if (shouldReopenMovieModeAfterPlayer()) openMovieModeView({ preserveState: true });
+    });
     ImageViewer.init();
     AudioPlayer.init();
     PdfViewer.init();
@@ -100,6 +103,7 @@ async function initApp() {
         Player.stop();
         ImageViewer.close();
         PdfViewer.close();
+        closeMovieModeView();
         if (typeof AudioPlayer !== 'undefined' && AudioPlayer.closeVisualizer) AudioPlayer.closeVisualizer();
         navigateTo(targetPath, false, false);
     });
@@ -110,7 +114,20 @@ async function initApp() {
     await navigateTo('', false, false);
 
     startLivePolling();
-    restoreLastOpenedFile();
+
+    // Remember last chosen option in sidebar: if settings was not chosen then only resume playing any other media
+    let lastSidebarOption = 'all';
+    try {
+        lastSidebarOption = localStorage.getItem('app.sidebar:active_option') || 'all';
+    } catch (_) {}
+
+    if (lastSidebarOption === 'settings') {
+        openSettingsView();
+    } else if (lastSidebarOption === 'movie-mode') {
+        openMovieModeView();
+    } else {
+        restoreLastOpenedFile();
+    }
 }
 
 function restoreLastOpenedFile() {
@@ -158,15 +175,32 @@ function initBootstrapModals() {
             menu.dataset.isFadingOut = 'true';
             menu.classList.add('closing');
             setTimeout(() => {
-                delete menu.dataset.isFadingOut;
-                menu.classList.remove('closing');
-                const dropdownInstance = window.bootstrap.Dropdown.getInstance(e.target.querySelector('[data-bs-toggle="dropdown"]'));
+                const toggleBtn = e.target.querySelector('[data-bs-toggle="dropdown"]');
+                const dropdownInstance = toggleBtn && window.bootstrap ? window.bootstrap.Dropdown.getInstance(toggleBtn) : null;
                 if (dropdownInstance) {
                     dropdownInstance.hide();
                 } else {
+                    delete menu.dataset.isFadingOut;
+                    menu.classList.remove('closing');
                     menu.classList.remove('show');
                 }
             }, 100);
+        }
+    });
+
+    document.addEventListener('show.bs.dropdown', (e) => {
+        const menu = e.target.querySelector('.dropdown-menu');
+        if (menu) {
+            delete menu.dataset.isFadingOut;
+            menu.classList.remove('closing');
+        }
+    });
+
+    document.addEventListener('hidden.bs.dropdown', (e) => {
+        const menu = e.target.querySelector('.dropdown-menu');
+        if (menu) {
+            delete menu.dataset.isFadingOut;
+            menu.classList.remove('closing');
         }
     });
 }
@@ -248,6 +282,14 @@ async function navigateTo(path, silent = false, pushHistory = true) {
         const dismiss = getActiveRenameDismiss();
         if (dismiss) dismiss();
         closeSettingsView();
+        const btnSettings = document.getElementById('btnSidebarSettings');
+        if (btnSettings && btnSettings.classList.contains('active')) {
+            btnSettings.classList.remove('active');
+            const fallbackCat = State.activeCategory || 'all';
+            const catLink = document.querySelector(`.sidebar-link[data-category="${fallbackCat}"]`) || document.querySelector('.sidebar-link[data-category="all"]');
+            if (catLink) catLink.classList.add('active');
+            try { localStorage.setItem('app.sidebar:active_option', fallbackCat); } catch (_) {}
+        }
         Editor.close();
         Player.stop();
         ImageViewer.close();
@@ -359,6 +401,34 @@ function setupTopBar() {
             });
         });
     }
+
+    // Keep the URL block's left border on the same vertical line as the Download ZIP
+    // button below it. The toolbar buttons flex, so measure instead of hardcoding.
+    const urlWrap = document.querySelector('.topbar-url-flush-container');
+    const zipBtn = document.getElementById('btnDownloadFolderZip');
+    const syncUrlBlockWidth = () => {
+        if (!urlWrap || !zipBtn || !btnCopyUrl) return;
+        const width = btnCopyUrl.getBoundingClientRect().left - zipBtn.getBoundingClientRect().left;
+        if (width >= 96 && width <= 560) {
+            urlWrap.style.width = `${width}px`;
+        }
+    };
+    syncUrlBlockWidth();
+    window.addEventListener('resize', syncUrlBlockWidth);
+    const settleSync = () => setTimeout(() => requestAnimationFrame(syncUrlBlockWidth), 150);
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(settleSync).catch(() => {});
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+        // Font loading and label changes resize the toolbar buttons after first paint.
+        const observer = new ResizeObserver(() => syncUrlBlockWidth());
+        observer.observe(zipBtn);
+        observer.observe(btnCopyUrl);
+        window.__pouchTopbarUrlObserver = observer;
+    }
+    // Late font/label settling can still change the ZIP button width.
+    setTimeout(syncUrlBlockWidth, 400);
+    setTimeout(syncUrlBlockWidth, 1200);
 }
 
 function setupSidebar() {
@@ -366,24 +436,93 @@ function setupSidebar() {
     const sidebar = document.getElementById('portalSidebar');
 
     if (btnToggle && sidebar) {
-        // Restore sidebar state from localStorage
+        // Auto-collapse sidebar on initial page boot when viewport is mobile (< 768px)
         try {
-            const isCollapsed = (localStorage.getItem('app.sidebar:collapsed') || localStorage.getItem('pouchstream_sidebar_collapsed')) === 'true';
-            if (isCollapsed) {
+            const isMobile = window.innerWidth < 768;
+            if (isMobile) {
                 sidebar.classList.add('collapsed');
+            } else {
+                const isCollapsed = (localStorage.getItem('app.sidebar:collapsed') || localStorage.getItem('pouchstream_sidebar_collapsed')) === 'true';
+                if (isCollapsed) {
+                    sidebar.classList.add('collapsed');
+                }
             }
         } catch (_) {}
 
-        btnToggle.addEventListener('click', () => {
+        btnToggle.addEventListener('click', (e) => {
+            e.stopPropagation();
             sidebar.classList.toggle('collapsed');
             const collapsed = sidebar.classList.contains('collapsed');
             try {
                 localStorage.setItem('app.sidebar:collapsed', collapsed ? 'true' : 'false');
             } catch (_) {}
         });
+
+        // Allow tapping outside to collapse on mobile
+        document.addEventListener('click', (e) => {
+            if (window.innerWidth < 768 && !sidebar.classList.contains('collapsed')) {
+                if (!sidebar.contains(e.target) && !btnToggle.contains(e.target)) {
+                    sidebar.classList.add('collapsed');
+                }
+            }
+        });
+
+        // Allow tapping on mobile links inside sidebar to collapse
+        sidebar.addEventListener('click', (e) => {
+            if (window.innerWidth < 768 && e.target.closest('a, button')) {
+                sidebar.classList.add('collapsed');
+            }
+        });
+
+        // Auto-collapse if resized from desktop to mobile viewport
+        let lastWidth = window.innerWidth;
+        window.addEventListener('resize', () => {
+            const currentWidth = window.innerWidth;
+            if (lastWidth >= 768 && currentWidth < 768) {
+                sidebar.classList.add('collapsed');
+            }
+            lastWidth = currentWidth;
+        });
     }
 
     const links = document.querySelectorAll('.sidebar-link[data-category]');
+    const btnSettings = document.getElementById('btnSidebarSettings');
+    const btnMovieMode = document.getElementById('btnSidebarMovieMode');
+
+    // Restore last chosen option in sidebar
+    let savedOption = 'all';
+    try {
+        savedOption = localStorage.getItem('app.sidebar:active_option') || 'all';
+    } catch (_) {}
+
+    if (savedOption === 'settings') {
+        links.forEach(l => l.classList.remove('active'));
+        if (btnSettings) btnSettings.classList.add('active');
+        if (btnMovieMode) btnMovieMode.classList.remove('active');
+    } else if (savedOption === 'movie-mode') {
+        links.forEach(l => l.classList.remove('active'));
+        if (btnSettings) btnSettings.classList.remove('active');
+        if (btnMovieMode) btnMovieMode.classList.add('active');
+    } else {
+        State.activeCategory = savedOption;
+        let matched = false;
+        links.forEach(l => {
+            if (l.getAttribute('data-category') === savedOption) {
+                l.classList.add('active');
+                matched = true;
+            } else {
+                l.classList.remove('active');
+            }
+        });
+        if (!matched) {
+            const allLink = document.querySelector('.sidebar-link[data-category="all"]');
+            if (allLink) allLink.classList.add('active');
+            State.activeCategory = 'all';
+        }
+        if (btnSettings) btnSettings.classList.remove('active');
+        if (btnMovieMode) btnMovieMode.classList.remove('active');
+    }
+
     links.forEach(link => {
         link.addEventListener('click', (e) => {
             e.preventDefault();
@@ -413,36 +552,79 @@ function setupSidebar() {
                 } catch {}
             }
             closeSettingsView();
+            closeMovieModeView();
             links.forEach(l => l.classList.remove('active'));
-            const btnSettings = document.getElementById('btnSidebarSettings');
             if (btnSettings) btnSettings.classList.remove('active');
+            if (btnMovieMode) btnMovieMode.classList.remove('active');
             link.classList.add('active');
-            State.activeCategory = link.getAttribute('data-category') || 'all';
+            const cat = link.getAttribute('data-category') || 'all';
+            State.activeCategory = cat;
+            try {
+                localStorage.setItem('app.sidebar:active_option', cat);
+            } catch (_) {}
             renderActiveTable();
         });
     });
 
-    const btnSettings = document.getElementById('btnSidebarSettings');
     if (btnSettings) {
         btnSettings.addEventListener('click', (e) => {
             e.preventDefault();
+            closeMovieModeView();
             links.forEach(l => l.classList.remove('active'));
+            if (btnMovieMode) btnMovieMode.classList.remove('active');
             btnSettings.classList.add('active');
+            try {
+                localStorage.setItem('app.sidebar:active_option', 'settings');
+            } catch (_) {}
             openSettingsView();
         });
+    }
+
+    if (btnMovieMode) {
+        btnMovieMode.addEventListener('click', (e) => {
+            e.preventDefault();
+            closeSettingsView();
+            links.forEach(l => l.classList.remove('active'));
+            if (btnSettings) btnSettings.classList.remove('active');
+            btnMovieMode.classList.add('active');
+            try {
+                localStorage.setItem('app.sidebar:active_option', 'movie-mode');
+            } catch (_) {}
+            openMovieModeView();
+        });
+    }
+
+    const btnCloseMovieMode = document.getElementById('btnCloseMovieMode');
+    if (btnCloseMovieMode) {
+        const restoreSidebarAfterMovieMode = () => {
+            const fallbackCat = State.activeCategory || 'all';
+            const catLink = document.querySelector(`.sidebar-link[data-category="${fallbackCat}"]`) || document.querySelector('.sidebar-link[data-category="all"]');
+            links.forEach(l => l.classList.remove('active'));
+            if (catLink) catLink.classList.add('active');
+            if (btnSettings) btnSettings.classList.remove('active');
+            if (btnMovieMode) btnMovieMode.classList.remove('active');
+            try {
+                localStorage.setItem('app.sidebar:active_option', fallbackCat);
+            } catch (_) {}
+        };
+        document.addEventListener('movie-mode:closed', restoreSidebarAfterMovieMode);
     }
 
     const btnCloseSettings = document.getElementById('btnCloseSettings');
     if (btnCloseSettings) {
         btnCloseSettings.addEventListener('click', () => {
             closeSettingsView();
-            const allLink = document.querySelector('.sidebar-link[data-category="all"]');
-            if (allLink) allLink.classList.add('active');
+            const fallbackCat = State.activeCategory || 'all';
+            const catLink = document.querySelector(`.sidebar-link[data-category="${fallbackCat}"]`) || document.querySelector('.sidebar-link[data-category="all"]');
+            links.forEach(l => l.classList.remove('active'));
+            if (catLink) catLink.classList.add('active');
             if (btnSettings) btnSettings.classList.remove('active');
+            try {
+                localStorage.setItem('app.sidebar:active_option', fallbackCat);
+            } catch (_) {}
         });
     }
 }
-
 function setupToolbar() {
     const searchInput = document.getElementById('searchInput');
     if (searchInput) {

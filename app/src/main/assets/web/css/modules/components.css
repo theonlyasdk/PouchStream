@@ -293,6 +293,45 @@
     flex-shrink: 0;
 }
 
+/* Movie Mode sidebar entry — animated red-orange palette on hover */
+.sidebar-link--movie {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.sidebar-link--movie::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    opacity: 0;
+    background: linear-gradient(90deg, #ff3b30 0%, #ff6a00 50%, #ff3b30 100%);
+    background-size: 200% 100%;
+    transition: opacity 0.18s ease;
+}
+
+.sidebar-link--movie:hover {
+    color: #ffffff;
+    background-color: transparent;
+}
+
+.sidebar-link--movie:hover::before {
+    opacity: 1;
+    animation: movieModeGradient 2.6s linear infinite;
+}
+
+@keyframes movieModeGradient {
+    from { background-position: 0% 50%; }
+    to { background-position: 200% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar-link--movie:hover::before {
+        animation: none;
+    }
+}
+
 /* Ensure filter and combined URL input groups match button height (31px) */
 .filter-input-group,
 .combined-url-group {
@@ -429,6 +468,12 @@ ion-icon svg { width: 1em; height: 1em; display: block; }
     }
 }
 
+/* Blur the page behind every dialog backdrop */
+.modal-backdrop {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
 /* Modals: Zero Corner Radius & Scale Open/Close Animations */
 .modal-content {
     border-radius: 0 !important;
@@ -455,6 +500,21 @@ ion-icon svg { width: 1em; height: 1em; display: block; }
 .modal-header {
     background-color: #070707;
     border-bottom: 1px solid #495057 !important;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.modal-header .btn-close {
+    border-radius: 0 !important;
+    opacity: 0.75;
+    filter: invert(1);
+    box-shadow: none !important;
+    transition: opacity 0.12s ease;
+}
+
+.modal-header .btn-close:hover {
+    opacity: 1;
 }
 
 .modal-footer {

@@ -18,11 +18,26 @@ export const State = {
     signature: null,
     filterQuery: '',
     activeCategory: 'all', // 'all' | 'video' | 'document' | 'image' | 'archive'
-    sortField: 'name', // 'name' | 'format' | 'size' | 'lastModified'
+    sortField: 'name', // 'name' | 'type' | 'size' | 'lastModified'
     sortOrder: 'asc', // 'asc' | 'desc'
     selectedPaths: new Set(),
-    favorites: new Set(JSON.parse(localStorage.getItem('pouchstream:favorites') || '[]')),
-    recent: JSON.parse(localStorage.getItem('pouchstream:recent') || '[]'), // [{path,name,time}]
+    favorites: (() => {
+        try {
+            const raw = localStorage.getItem('pouchstream:favorites');
+            return new Set(raw ? JSON.parse(raw) : []);
+        } catch (_) {
+            return new Set();
+        }
+    })(),
+    recent: (() => {
+        try {
+            const raw = localStorage.getItem('pouchstream:recent');
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+            return [];
+        }
+    })(),
 
     saveFavorites() {
         try { localStorage.setItem('pouchstream:favorites', JSON.stringify([...this.favorites])); } catch {}
@@ -127,30 +142,37 @@ export const State = {
         }
 
         // Apply Sorting (Keep directories on top or respect sort order)
-        const orderFactor = this.sortOrder === 'asc' ? 1 : -1;
-        result.sort((a, b) => {
-            // Folders grouped together at top
-            if (a.isDirectory && !b.isDirectory) return -1;
-            if (!a.isDirectory && b.isDirectory) return 1;
+        // Skip general sorting if viewing 'recent' to preserve recency order
+        if (this.activeCategory !== 'recent') {
+            const orderFactor = this.sortOrder === 'asc' ? 1 : -1;
+            result.sort((a, b) => {
+                // Folders grouped together at top
+                if (a.isDirectory && !b.isDirectory) return -1;
+                if (!a.isDirectory && b.isDirectory) return 1;
 
-            if (this.sortField === 'name') {
-                return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) * orderFactor;
-            } else if (this.sortField === 'format') {
-                const typeA = a.isDirectory ? 'Directory' : (a.extension || '');
-                const typeB = b.isDirectory ? 'Directory' : (b.extension || '');
-                return typeA.localeCompare(typeB, undefined, { sensitivity: 'base' }) * orderFactor;
-            } else if (this.sortField === 'size') {
-                const sizeA = a.isDirectory ? 0 : (a.size || 0);
-                const sizeB = b.isDirectory ? 0 : (b.size || 0);
-                return (sizeA - sizeB) * orderFactor;
-            } else if (this.sortField === 'lastModified') {
-                const timeA = a.lastModified || 0;
-                const timeB = b.lastModified || 0;
-                return (timeA - timeB) * orderFactor;
-            }
-            return 0;
-        });
+                if (this.sortField === 'name') {
+                    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) * orderFactor;
+                } else if (this.sortField === 'type') {
+                    const typeA = a.isDirectory ? 'Directory' : (a.extension || '');
+                    const typeB = b.isDirectory ? 'Directory' : (b.extension || '');
+                    return typeA.localeCompare(typeB, undefined, { sensitivity: 'base' }) * orderFactor;
+                } else if (this.sortField === 'size') {
+                    const sizeA = a.isDirectory ? 0 : (a.size || 0);
+                    const sizeB = b.isDirectory ? 0 : (b.size || 0);
+                    return (sizeA - sizeB) * orderFactor;
+                } else if (this.sortField === 'lastModified') {
+                    const timeA = a.lastModified || 0;
+                    const timeB = b.lastModified || 0;
+                    return (timeA - timeB) * orderFactor;
+                }
+                return 0;
+            });
+        }
 
         return result;
+    },
+
+    getFilteredAndSortedItems() {
+        return this.getFilteredItems();
     }
 };

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VLC-style flat media row: ~88dp tall, 12dp side padding, thumbnail left
+     (with orange watched-progress bar + watched check badge), 2-line title
+     with gray "H:MM:SS • 1080p" subtitle, 3-dot overflow on the right. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/media_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_media_row"
+    android:gravity="center_vertical"
+    android:minHeight="88dp"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="8dp">
+
+    <FrameLayout
+        android:layout_width="96dp"
+        android:layout_height="56dp">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/row_thumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_media_thumb"
+            android:scaleType="centerCrop"
+            app:shapeAppearanceOverlay="@style/MediaThumbShape" />
+
+        <ImageView
+            android:id="@+id/row_select"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="top|start"
+            android:contentDescription="@string/selection_select"
+            android:src="@drawable/ic_media_check_circle_outline"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/row_badge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="3dp"
+            android:layout_marginEnd="3dp"
+            android:background="@drawable/bg_media_badge"
+            android:contentDescription="@string/row_watched"
+            android:padding="2dp"
+            android:src="@drawable/ic_media_check"
+            app:tint="@color/player_text_primary"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/row_progress"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_gravity="bottom"
+            android:background="@color/media_accent"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/row_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/player_text_primary"
+            android:textSize="16sp"
+            tools:text="Movie Name 2011" />
+
+        <TextView
+            android:id="@+id/row_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/player_row_secondary"
+            android:textSize="14sp"
+            tools:text="1:23:45 • 1080p" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/row_kebab"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/media_library_menu"
+        android:padding="8dp"
+        android:src="@drawable/ic_media_more_vert" />
+</LinearLayout>

@@ -2,9 +2,9 @@
  * PouchStream Upload Dialog Module
  * Handles file and folder staging, drag-and-drop onto modal dropzone, and recursive upload progress tracking.
  */
-import { State } from '../state.js';
-import { UI } from '../ui.js';
-import { extractDataTransferItems, uploadRecursivePayload } from './uploader.js';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
+import { extractDataTransferItems, uploadRecursivePayload } from './uploader.js?v=3';
 
 export function setupUploadDialog(options = {}) {
     const { navigateTo, getUploadModalInstance } = options;

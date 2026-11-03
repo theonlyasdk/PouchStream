@@ -32,6 +32,9 @@ public class ServerStatsManager {
     private static final long ACTIVE_CLIENT_TIMEOUT_MS = 10000L;
 
     private static final Set<String> blockedIps = Collections.newSetFromMap(new ConcurrentHashMap<>());
+    /** IP -> epoch millis until which new requests are refused (kick cooldown). */
+    private static final Map<String, Long> kickedUntil = new ConcurrentHashMap<>();
+    public static final long KICK_COOLDOWN_MS = 20000L;
     private static final Map<String, ClientInfo> clients = new ConcurrentHashMap<>();
     private static final LinkedList<RequestRecord> recentRequests = new LinkedList<>();
     private static final Object REQUEST_LOCK = new Object();
@@ -134,7 +137,9 @@ public class ServerStatsManager {
         }
 
         public void recordBytes(long bytes) {
-            if (bytes <= 0) return;
+            if (bytes <= 0) {
+                return;
+            }
             long now = System.currentTimeMillis();
             totalBytes.addAndGet(bytes);
             clientSamples.add(new TransferSample(now, bytes));
@@ -210,7 +215,9 @@ public class ServerStatsManager {
 
     // --- Blocked IPs ---
     public static boolean isIpBlocked(String ip) {
-        if (ip == null) return false;
+        if (ip == null) {
+            return false;
+        }
         return blockedIps.contains(ip.trim());
     }
 
@@ -237,16 +244,61 @@ public class ServerStatsManager {
         blockedIps.clear();
     }
 
+    // --- Kicked clients (temporary disconnect) ---
+    /**
+     * Disconnects a client for a short cooldown without banning them. Active
+     * streams abort on the next read, and every request in the meantime gets
+     * 403 with Retry-After. After the cooldown the IP may connect again.
+     */
+    public static void kickIp(String ip, long cooldownMs) {
+        if (ip == null || ip.trim().isEmpty()) {
+            return;
+        }
+        String cleanIp = ip.trim();
+        kickedUntil.put(cleanIp, System.currentTimeMillis() + Math.max(1000L, cooldownMs));
+        clients.remove(cleanIp);
+        AppLogger.log("ServerStats", "IP kicked: " + cleanIp + " (" + cooldownMs + "ms)");
+    }
+
+    public static boolean isIpKicked(String ip) {
+        return getKickRemainingMs(ip) > 0;
+    }
+
+    public static long getKickRemainingMs(String ip) {
+        if (ip == null) {
+            return 0;
+        }
+        String cleanIp = ip.trim();
+        Long until = kickedUntil.get(cleanIp);
+        if (until == null) {
+            return 0;
+        }
+        long remaining = until - System.currentTimeMillis();
+        if (remaining <= 0) {
+            kickedUntil.remove(cleanIp, until);
+            return 0;
+        }
+        return remaining;
+    }
+
+    public static void clearKicked() {
+        kickedUntil.clear();
+    }
+
     // --- Client & Request Tracking ---
     public static ClientInfo getOrCreateClient(String ip, String userAgent) {
-        if (ip == null || ip.isEmpty()) ip = "Unknown";
+        if (ip == null || ip.isEmpty()) {
+            ip = "Unknown";
+        }
         final String cleanIp = ip.trim();
         return clients.computeIfAbsent(cleanIp, k -> new ClientInfo(cleanIp, userAgent));
     }
 
 
     public static void recordRequestStart(String ip, String userAgent, String method, String path) {
-        if (ip == null) ip = "Unknown";
+        if (ip == null) {
+            ip = "Unknown";
+        }
         ClientInfo client = getOrCreateClient(ip, userAgent);
         client.lastSeen = System.currentTimeMillis();
         if (userAgent != null && !userAgent.isEmpty() && TextUtils.isEmpty(client.userAgent)) {
@@ -261,7 +313,9 @@ public class ServerStatsManager {
     }
 
     public static void recordBytesTransferred(String ip, long bytes) {
-        if (bytes <= 0) return;
+        if (bytes <= 0) {
+            return;
+        }
         long now = System.currentTimeMillis();
         globalTotalBytes.addAndGet(bytes);
         globalSamples.add(new TransferSample(now, bytes));
@@ -278,7 +332,9 @@ public class ServerStatsManager {
 
     public static void recordRequestComplete(String ip, String userAgent, String method, String path,
                                           int statusCode, long bytesSent, long durationMs) {
-        if (ip == null) ip = "Unknown";
+        if (ip == null) {
+            ip = "Unknown";
+        }
         recordBytesTransferred(ip, bytesSent);
 
         if ("/api/poll".equals(path)) {
@@ -332,9 +388,13 @@ public class ServerStatsManager {
         Collections.sort(list, (a, b) -> {
             boolean aActive = (now - a.lastSeen) < ACTIVE_CLIENT_TIMEOUT_MS;
             boolean bActive = (now - b.lastSeen) < ACTIVE_CLIENT_TIMEOUT_MS;
-            if (aActive != bActive) return aActive ? -1 : 1;
+            if (aActive != bActive) {
+                return aActive ? -1 : 1;
+            }
             int timeCmp = Long.compare(b.lastSeen, a.lastSeen);
-            if (timeCmp != 0) return timeCmp;
+            if (timeCmp != 0) {
+                return timeCmp;
+            }
             return a.ip.compareTo(b.ip);
         });
         return list;
@@ -406,25 +466,59 @@ public class ServerStatsManager {
         String lower = ua.toLowerCase(Locale.US);
 
         String os = "Device";
-        if (lower.contains("windows")) os = "Windows";
-        else if (lower.contains("iphone")) os = "iPhone";
-        else if (lower.contains("ipad")) os = "iPad";
-        else if (lower.contains("macintosh") || lower.contains("mac os")) os = "macOS";
-        else if (lower.contains("android")) os = "Android";
-        else if (lower.contains("cros")) os = "ChromeOS";
-        else if (lower.contains("linux")) os = "Linux";
-        else if (lower.contains("tizen") || lower.contains("smart-tv") || lower.contains("web0s")) os = "Smart TV";
+        if (lower.contains("windows")) {
+            os = "Windows";
+        }
+        else if (lower.contains("iphone")) {
+            os = "iPhone";
+        }
+        else if (lower.contains("ipad")) {
+            os = "iPad";
+        }
+        else if (lower.contains("macintosh") || lower.contains("mac os")) {
+            os = "macOS";
+        }
+        else if (lower.contains("android")) {
+            os = "Android";
+        }
+        else if (lower.contains("cros")) {
+            os = "ChromeOS";
+        }
+        else if (lower.contains("linux")) {
+            os = "Linux";
+        }
+        else if (lower.contains("tizen") || lower.contains("smart-tv") || lower.contains("web0s")) {
+            os = "Smart TV";
+        }
 
         String client = "";
-        if (lower.contains("vlc")) client = "VLC";
-        else if (lower.contains("mpv")) client = "mpv";
-        else if (lower.contains("kodi")) client = "Kodi";
-        else if (lower.contains("edg/")) client = "Edge";
-        else if (lower.contains("chrome/") && !lower.contains("edg/")) client = "Chrome";
-        else if (lower.contains("firefox/")) client = "Firefox";
-        else if (lower.contains("safari/") && !lower.contains("chrome/")) client = "Safari";
-        else if (lower.contains("curl")) client = "cURL";
-        else if (lower.contains("python")) client = "Python";
+        if (lower.contains("vlc")) {
+            client = "VLC";
+        }
+        else if (lower.contains("mpv")) {
+            client = "mpv";
+        }
+        else if (lower.contains("kodi")) {
+            client = "Kodi";
+        }
+        else if (lower.contains("edg/")) {
+            client = "Edge";
+        }
+        else if (lower.contains("chrome/") && !lower.contains("edg/")) {
+            client = "Chrome";
+        }
+        else if (lower.contains("firefox/")) {
+            client = "Firefox";
+        }
+        else if (lower.contains("safari/") && !lower.contains("chrome/")) {
+            client = "Safari";
+        }
+        else if (lower.contains("curl")) {
+            client = "cURL";
+        }
+        else if (lower.contains("python")) {
+            client = "Python";
+        }
 
         if (!client.isEmpty()) {
             return os + " \u2022 " + client;

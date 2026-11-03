@@ -16,6 +16,43 @@
 
     <style name="Theme.PouchStream" parent="Base.Theme.PouchStream" />
 
+    <!-- Force-dark overlays for the media player screens (library, video player).
+         Blue accent is inherited from the base theme overlay below. -->
+    <style name="Theme.PouchStream.Player" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/brand_primary</item>
+        <item name="colorPrimaryVariant">@color/brand_primary_dark</item>
+        <item name="colorOnPrimary">@color/brand_on_primary</item>
+        <item name="colorSecondary">@color/brand_primary</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorControlActivated">@color/brand_primary</item>
+        <item name="colorControlHighlight">@color/brand_ripple</item>
+        <item name="android:windowBackground">@color/player_surface_dark</item>
+        <item name="android:navigationBarColor">@color/player_surface_dark</item>
+        <item name="android:statusBarColor">@color/player_surface_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.PouchStream.MaterialAlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.PouchStream.AlertDialog</item>
+    </style>
+
+    <!-- Toolbar overlay for the library: the Player theme is a light
+         MaterialComponents base over force-dark surfaces, so make the title,
+         search field and overflow readable on #121212. -->
+    <style name="ThemeOverlay.PouchStream.Toolbar" parent="ThemeOverlay.MaterialComponents.Dark">
+        <item name="android:textColorPrimary">@color/player_text_primary</item>
+        <item name="android:textColorSecondary">@color/player_row_secondary</item>
+        <item name="android:textColorHint">@color/player_row_secondary</item>
+        <item name="android:textColorHighlight">@color/brand_ripple</item>
+        <item name="colorControlNormal">@color/player_text_primary</item>
+        <item name="colorControlActivated">@color/brand_primary</item>
+        <item name="colorControlHighlight">@color/brand_ripple</item>
+    </style>
+
+    <!-- Rounded corners for library thumbnails -->
+    <style name="MediaThumbShape">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4dp</item>
+    </style>
+
     <!-- AlertDialog themes to unify radio button & switch accent -->
     <style name="ThemeOverlay.PouchStream.MaterialAlertDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
         <item name="colorPrimary">@color/brand_primary</item>

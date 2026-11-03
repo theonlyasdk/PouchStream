@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.asdk.media.pouchstream"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
@@ -47,6 +47,9 @@ dependencies {
     implementation(libs.documentfile)
     implementation(libs.zxing.core)
     implementation(libs.transition)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.ui)
     testImplementation(libs.junit)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)

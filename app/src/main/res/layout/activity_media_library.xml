@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- VLC-style library: dark #121212 surface (status bar matches via theme),
+     flat rows, and a fixed bottom navigation (VIDEO / AUDIO / BROWSE) with
+     blue selection. Search is inline in the app bar; the loading spinner sits
+     in the content area instead of the header. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/library_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/player_surface_dark"
+    android:orientation="vertical"
+    tools:context=".MediaLibraryActivity">
+
+    <!-- Standard Material app bar: navigation back, title, collapsible search
+         action view, overflow (refresh / play recent / sort). -->
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/player_surface_dark"
+        android:theme="@style/ThemeOverlay.PouchStream.Toolbar"
+        app:navigationContentDescription="@string/media_library_back"
+        app:navigationIcon="@drawable/ic_media_arrow_back"
+        app:title="@string/media_library_title" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/library_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="88dp" />
+
+        <!-- Empty / no-folder / loading-failed states -->
+        <LinearLayout
+            android:id="@+id/library_empty_state"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginBottom="12dp"
+                android:alpha="0.7"
+                android:contentDescription="@string/media_library_title"
+                android:src="@drawable/ic_media_folder"
+                app:tint="@color/player_row_secondary" />
+
+            <TextView
+                android:id="@+id/library_empty_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/library_no_folder"
+                android:textColor="@color/player_text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/library_empty_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:alpha="0.8"
+                android:gravity="center"
+                android:text="@string/library_choose_folder"
+                android:textColor="@color/player_row_secondary"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_library_pick_folder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:visibility="gone"
+                android:text="@string/library_choose_folder" />
+        </LinearLayout>
+
+        <!-- Loading spinner lives in the content area, not the app bar. -->
+        <ProgressBar
+            android:id="@+id/library_progress"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center"
+            android:indeterminateTint="@color/media_accent"
+            android:visibility="gone" />
+
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/library_fab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="16dp"
+            android:contentDescription="@string/row_action_play"
+            android:src="@drawable/ic_media_play"
+            android:visibility="gone"
+            app:backgroundTint="@color/player_badge_checked"
+            app:tint="@color/player_text_primary" />
+    </FrameLayout>
+
+    <!-- VLC-style bottom navigation (replaces the old top tabs) -->
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/library_nav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/media_surface"
+        app:itemIconTint="@color/media_nav_item_color"
+        app:itemTextColor="@color/media_nav_item_color"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/menu_media_nav" />
+</LinearLayout>

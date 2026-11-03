@@ -36,8 +36,12 @@ public class NetworkUtils {
 
         @Override
         public boolean equals(Object o) {
-            if (this == o) return true;
-            if (o == null || getClass() != o.getClass()) return false;
+            if (this == o) {
+                return true;
+            }
+            if (o == null || getClass() != o.getClass()) {
+                return false;
+            }
             NetworkAddress that = (NetworkAddress) o;
             return address.equals(that.address);
         }
@@ -77,9 +81,13 @@ public class NetworkUtils {
     };
 
     private static boolean isLoopback(String hostAddress) {
-        if (hostAddress == null) return true;
+        if (hostAddress == null) {
+            return true;
+        }
         for (String prefix : LOOPBACK_PREFIXES) {
-            if (hostAddress.startsWith(prefix)) return true;
+            if (hostAddress.startsWith(prefix)) {
+                return true;
+            }
         }
         return false;
     }
@@ -90,7 +98,9 @@ public class NetworkUtils {
 
     private static boolean isFilteredInterface(String name) {
         for (String prefix : FILTERED_PREFIXES) {
-            if (name.startsWith(prefix)) return true;
+            if (name.startsWith(prefix)) {
+                return true;
+            }
         }
         return false;
     }
@@ -115,14 +125,20 @@ public class NetworkUtils {
             Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
             while (interfaces.hasMoreElements()) {
                 NetworkInterface intf = interfaces.nextElement();
-                if (intf.isLoopback() || !intf.isUp()) continue;
+                if (intf.isLoopback() || !intf.isUp()) {
+                    continue;
+                }
 
                 String name = intf.getName().toLowerCase();
-                if (isFilteredInterface(name)) continue;
+                if (isFilteredInterface(name)) {
+                    continue;
+                }
 
                 String label = classifyInterface(name);
                 // Skip unknown interfaces (likely not routable to LAN clients)
-                if (label == null) continue;
+                if (label == null) {
+                    continue;
+                }
 
                 for (InetAddress addr : Collections.list(intf.getInetAddresses())) {
                     if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
@@ -146,7 +162,9 @@ public class NetworkUtils {
                     break;
                 }
             }
-            if (!dup) deduped.add(na);
+            if (!dup) {
+                deduped.add(na);
+            }
         }
 
         // Sort by priority: Wi-Fi first, then Ethernet, Hotspot, USB, other

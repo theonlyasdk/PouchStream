@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flat VLC-style list row: transparent over the dark background, only a
+     subtle press ripple (no card, no divider). -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#2E2196F3">
+    <item android:id="@android:id/mask">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFFFF" />
+        </shape>
+    </item>
+</ripple>

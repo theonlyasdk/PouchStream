@@ -65,6 +65,7 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     private Button btnOpenBrowser;
     private Button btnChooseFolder;
     private Button btnToggleServer;
+    private Button btnMediaPlayer;
 
     private boolean additionalUrlsExpanded = false;
 
@@ -129,7 +130,9 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     }
 
     private void handleIntent(Intent intent) {
-        if (intent == null || intent.getAction() == null) return;
+        if (intent == null || intent.getAction() == null) {
+            return;
+        }
         String action = intent.getAction();
         if (ACTION_START_FROM_SHORTCUT.equals(action)) {
             if (!ServerService.isRunning()) {
@@ -164,10 +167,24 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         btnOpenBrowser = findViewById(R.id.btnOpenBrowser);
         btnChooseFolder = findViewById(R.id.btnChooseFolder);
         btnToggleServer = findViewById(R.id.btnToggleServer);
+        btnMediaPlayer = findViewById(R.id.btnMediaPlayer);
 
         defaultButtonTint = btnToggleServer.getBackgroundTintList();
 
         btnChooseFolder.setOnClickListener(v -> folderPickerLauncher.launch(selectedFolderUri));
+
+        // The built-in player reads the shared folder directly, so it needs the
+        // server running per the feature decision (dimmed/disabled otherwise).
+        btnMediaPlayer.setOnClickListener(v -> {
+            if (selectedFolderUri == null) {
+                Toast.makeText(this, getString(R.string.toast_select_folder_first), Toast.LENGTH_SHORT).show();
+                folderPickerLauncher.launch(selectedFolderUri);
+                return;
+            }
+            if (ServerService.isRunning()) {
+                startActivity(new Intent(this, MediaLibraryActivity.class));
+            }
+        });
 
         btnToggleServer.setOnClickListener(v -> {
             if (ServerService.isRunning()) {
@@ -224,7 +241,9 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     }
 
     private void updateStorageSummary() {
-        if (tvStorageCapacity == null) return;
+        if (tvStorageCapacity == null) {
+            return;
+        }
         if (selectedFolderUri != null) {
             try {
                 StorageHelper helper = new StorageHelper(this, selectedFolderUri);
@@ -244,7 +263,9 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     }
 
     private String formatStorageBytes(long bytes) {
-        if (bytes <= 0) return getString(R.string.bytes_zero);
+        if (bytes <= 0) {
+            return getString(R.string.bytes_zero);
+        }
         final String[] units = new String[]{"B", "KB", "MB", "GB", "TB"};
         int digitGroups = (int) (Math.log10(bytes) / Math.log10(1024));
         digitGroups = Math.min(digitGroups, units.length - 1);
@@ -263,6 +284,8 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
                     .putString(ServerService.KEY_FOLDER_URI, uri.toString())
                     .putString(ServerService.KEY_FOLDER_NAME, fullPath)
                     .apply();
+            // A remembered library folder belongs to the old tree.
+            MediaLibraryPrefs.setLastFolder(this, "");
 
             tvSelectedFolder.setText(fullPath);
             updateStorageSummary();
@@ -325,6 +348,10 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     private void setControlsEnabled(boolean enabled) {
         btnToggleServer.setEnabled(enabled);
         btnChooseFolder.setEnabled(enabled);
+        if (btnMediaPlayer != null) {
+            btnMediaPlayer.setEnabled(enabled && ServerService.isRunning());
+            btnMediaPlayer.setAlpha(enabled && ServerService.isRunning() ? 1f : 0.5f);
+        }
     }
 
     private void requestNotificationPermissionIfNeeded() {
@@ -499,7 +526,9 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
                 java.util.Map<com.google.zxing.EncodeHintType, Object> hints = new java.util.EnumMap<>(com.google.zxing.EncodeHintType.class);
                 hints.put(com.google.zxing.EncodeHintType.MARGIN, 1);
                 com.google.zxing.common.BitMatrix bitMatrix = writer.encode(url, com.google.zxing.BarcodeFormat.QR_CODE, size, size, hints);
-                if (Thread.currentThread().isInterrupted()) return;
+                if (Thread.currentThread().isInterrupted()) {
+                    return;
+                }
                 int width = bitMatrix.getWidth();
                 int height = bitMatrix.getHeight();
                 int[] pixels = new int[width * height];
@@ -509,7 +538,9 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
                         pixels[offset + x] = bitMatrix.get(x, y) ? Color.BLACK : Color.WHITE;
                     }
                 }
-                if (Thread.currentThread().isInterrupted()) return;
+                if (Thread.currentThread().isInterrupted()) {
+                    return;
+                }
                 android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.RGB_565);
                 bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
 
@@ -582,7 +613,9 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     }
 
     private void beginEaseInOutTransition() {
-        if (mainContent == null) return;
+        if (mainContent == null) {
+            return;
+        }
         AutoTransition transition = new AutoTransition();
         transition.setDuration(420);
         transition.setInterpolator(getEaseInOutInterpolator());
@@ -601,6 +634,10 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             btnToggleServer.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor("#C62828")));
             btnChooseFolder.setEnabled(false);
             btnToggleServer.setEnabled(true);
+            if (btnMediaPlayer != null) {
+                btnMediaPlayer.setEnabled(true);
+                btnMediaPlayer.setAlpha(1f);
+            }
 
             if (animate) {
                 // Animate status text: scale pop + fade with ease in-out
@@ -682,6 +719,10 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             }
             btnChooseFolder.setEnabled(true);
             btnToggleServer.setEnabled(true);
+            if (btnMediaPlayer != null) {
+                btnMediaPlayer.setEnabled(false);
+                btnMediaPlayer.setAlpha(0.5f);
+            }
 
             if (animate && wasVisible) {
                 // Ease-in-out slide: let Transition animate ChangeBounds so siblings (Shared Folder, button) glide smoothly

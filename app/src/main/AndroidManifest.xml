@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -54,6 +55,36 @@
             android:exported="false"
             android:label="@string/stats_title" />
 
+        <activity
+            android:name=".MediaLibraryActivity"
+            android:exported="false"
+            android:label="@string/media_library_title"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:theme="@style/Theme.PouchStream.Player" />
+
+        <activity
+            android:name=".MediaSettingsActivity"
+            android:exported="false"
+            android:label="@string/media_settings_title"
+            android:theme="@style/Theme.PouchStream.Player" />
+
+        <activity
+            android:name=".PlayerActivity"
+            android:exported="false"
+            android:excludeFromRecents="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:supportsPictureInPicture="false"
+            android:theme="@style/Theme.PouchStream.Player" />
+
+        <activity
+            android:name=".PlayerSettingsActivity"
+            android:exported="false"
+            android:label="@string/player_settings_title" />
+        <activity
+            android:name=".PlayerAdvancedSettingsActivity"
+            android:exported="false"
+            android:label="@string/player_advanced_settings_title" />
+
         <!-- Android 14+ foregroundServiceType declaration:
              dataSync = user-initiated file/media transfer, requires FOREGROUND_SERVICE_DATA_SYNC permission.
              Justification: PouchStream runs a user-started HTTP file server for local Wi-Fi transfers. -->
@@ -64,6 +95,19 @@
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false"
             tools:targetApi="34" />
+
+        <!-- Native audio playback continues when the user leaves the app.
+             mediaPlayback type requires FOREGROUND_SERVICE_MEDIA_PLAYBACK permission (API 34+). -->
+        <service
+            android:name=".AudioPlaybackService"
+            android:enabled="true"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:targetApi="34">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".BootReceiver"

@@ -2,8 +2,8 @@
  * PouchStream Player Controls & Keyboard Shortcuts Module
  * Handles video toolbar options (loop, fit/fill, snapshot, copy link, file info) and keyboard hotkeys.
  */
-import { State } from '../state.js';
-import { UI } from '../ui.js';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
 
 export function setupHotkeys(player) {
     window.addEventListener('keydown', (e) => {

@@ -28,7 +28,9 @@ public class CountingInputStream extends FilterInputStream {
         int b = super.read();
         if (b != -1) {
             totalRead++;
-            if (listener != null) listener.onBytes(1);
+            if (listener != null) {
+                listener.onBytes(1);
+            }
         }
         return b;
     }
@@ -38,7 +40,9 @@ public class CountingInputStream extends FilterInputStream {
         int count = super.read(b, off, len);
         if (count > 0) {
             totalRead += count;
-            if (listener != null) listener.onBytes(count);
+            if (listener != null) {
+                listener.onBytes(count);
+            }
         }
         return count;
     }

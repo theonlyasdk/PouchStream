@@ -14,11 +14,10 @@ import androidx.documentfile.provider.DocumentFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -27,6 +26,24 @@ import java.util.Comparator;
 import java.util.List;
 
 public class StorageHelper {
+
+    /** Maximum size of a text file served through /api/read (5 MiB). */
+    public static final int MAX_TEXT_FILE_BYTES = 5 * 1024 * 1024;
+
+    /** Raised when a text file is too large to buffer safely in memory. */
+    public static class FileTooLargeException extends Exception {
+        private final long sizeBytes;
+
+        public FileTooLargeException(long sizeBytes) {
+            super("File is too large to read (" + sizeBytes + " bytes, max "
+                    + MAX_TEXT_FILE_BYTES + " bytes)");
+            this.sizeBytes = sizeBytes;
+        }
+
+        public long getSizeBytes() {
+            return sizeBytes;
+        }
+    }
 
     private final Context context;
     private final Uri rootUri;
@@ -53,7 +70,9 @@ public class StorageHelper {
      * Resolves and returns human-readable full filesystem path for the given Uri.
      */
     public static String getFullDisplayPath(Context context, Uri uri) {
-        if (uri == null) return "No folder selected";
+        if (uri == null) {
+            return "No folder selected";
+        }
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N
                     && android.provider.DocumentsContract.isTreeUri(uri)) {
@@ -89,21 +108,33 @@ public class StorageHelper {
      * verifies the result stays within the granted tree (symlink escape mitigation).
      */
     public DocumentFile findByRelativePath(String relativePath) {
-        if (rootDoc == null) return null;
+        if (rootDoc == null) {
+            return null;
+        }
         if (relativePath == null || relativePath.trim().isEmpty() || relativePath.equals("/")) {
             return rootDoc;
         }
 
         String cleaned = relativePath.trim();
-        while (cleaned.startsWith("/")) cleaned = cleaned.substring(1);
-        while (cleaned.endsWith("/")) cleaned = cleaned.substring(0, cleaned.length() - 1);
-        if (cleaned.isEmpty()) return rootDoc;
+        while (cleaned.startsWith("/")) {
+            cleaned = cleaned.substring(1);
+        }
+        while (cleaned.endsWith("/")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 1);
+        }
+        if (cleaned.isEmpty()) {
+            return rootDoc;
+        }
 
         String[] parts = cleaned.split("/");
         DocumentFile current = rootDoc;
         for (String part : parts) {
-            if (part.equals(".") || part.isEmpty()) continue;
-            if (part.equals("..")) continue; // Avoid escaping root
+            if (part.equals(".") || part.isEmpty()) {
+                continue;
+            }
+            if (part.equals("..")) {
+                continue; // Avoid escaping root
+            }
 
             DocumentFile next = current.findFile(part);
             // Strict case-sensitive match only; no equalsIgnoreCase fallback to prevent collisions
@@ -126,15 +157,23 @@ public class StorageHelper {
     }
 
     private boolean isSafeDescendant(DocumentFile doc) {
-        if (doc == null || rootUri == null || rootDoc == null) return false;
-        if (doc.equals(rootDoc)) return true;
+        if (doc == null || rootUri == null || rootDoc == null) {
+            return false;
+        }
+        if (doc.equals(rootDoc)) {
+            return true;
+        }
         try {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N
                     && android.provider.DocumentsContract.isTreeUri(rootUri)) {
                 String treeId = android.provider.DocumentsContract.getTreeDocumentId(rootUri);
                 String docId = android.provider.DocumentsContract.getDocumentId(doc.getUri());
-                if (docId == null || treeId == null) return false;
-                if (docId.equals(treeId)) return true;
+                if (docId == null || treeId == null) {
+                    return false;
+                }
+                if (docId.equals(treeId)) {
+                    return true;
+                }
                 if (treeId.endsWith(":")) {
                     return docId.startsWith(treeId);
                 } else {
@@ -196,7 +235,9 @@ public class StorageHelper {
 
         for (DocumentFile doc : fileList) {
             String name = doc.getName();
-            if (name == null || name.startsWith(".")) continue; // skip hidden files
+            if (name == null || name.startsWith(".")) {
+                continue; // skip hidden files
+            }
 
             boolean isDir = doc.isDirectory();
             long size = isDir ? 0 : doc.length();
@@ -238,7 +279,9 @@ public class StorageHelper {
      * Computes a quick timestamp/item-count signature for live update polling.
      */
     public long getDirectorySignature(DocumentFile dir) {
-        if (dir == null || !dir.isDirectory()) return 0L;
+        if (dir == null || !dir.isDirectory()) {
+            return 0L;
+        }
         long sig = 0L;
         DocumentFile[] files = dir.listFiles();
         if (files != null) {
@@ -256,16 +299,34 @@ public class StorageHelper {
             throw new IllegalArgumentException("File not found: " + relativePath);
         }
 
+        // Reject outright when the provider reports a length above the cap.
+        long declaredLength = doc.length();
+        if (declaredLength > MAX_TEXT_FILE_BYTES) {
+            throw new FileTooLargeException(declaredLength);
+        }
+
         ContentResolver cr = context.getContentResolver();
-        try (InputStream is = cr.openInputStream(doc.getUri());
-             BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-            StringBuilder sb = new StringBuilder();
-            char[] buf = new char[4096];
-            int n;
-            while ((n = reader.read(buf)) != -1) {
-                sb.append(buf, 0, n);
+        try (InputStream is = cr.openInputStream(doc.getUri())) {
+            if (is == null) {
+                throw new IllegalStateException("Cannot open file: " + relativePath);
             }
-            return sb.toString();
+            // Some providers report 0/unknown length, so also enforce the cap
+            // while streaming into memory.
+            int initialCapacity = declaredLength > 0
+                    ? (int) Math.min(declaredLength, MAX_TEXT_FILE_BYTES)
+                    : 8192;
+            ByteArrayOutputStream out = new ByteArrayOutputStream(initialCapacity);
+            byte[] buf = new byte[8192];
+            int total = 0;
+            int n;
+            while ((n = is.read(buf)) != -1) {
+                total += n;
+                if (total > MAX_TEXT_FILE_BYTES) {
+                    throw new FileTooLargeException(total);
+                }
+                out.write(buf, 0, n);
+            }
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
         }
     }
 
@@ -309,19 +370,29 @@ public class StorageHelper {
     }
 
     public DocumentFile ensureDirectory(String relativePath) throws Exception {
-        if (rootDoc == null) return null;
+        if (rootDoc == null) {
+            return null;
+        }
         if (relativePath == null || relativePath.trim().isEmpty() || relativePath.equals("/")) {
             return rootDoc;
         }
         String cleaned = relativePath.trim();
-        while (cleaned.startsWith("/")) cleaned = cleaned.substring(1);
-        while (cleaned.endsWith("/")) cleaned = cleaned.substring(0, cleaned.length() - 1);
-        if (cleaned.isEmpty()) return rootDoc;
+        while (cleaned.startsWith("/")) {
+            cleaned = cleaned.substring(1);
+        }
+        while (cleaned.endsWith("/")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 1);
+        }
+        if (cleaned.isEmpty()) {
+            return rootDoc;
+        }
 
         String[] parts = cleaned.split("/");
         DocumentFile current = rootDoc;
         for (String part : parts) {
-            if (part.equals(".") || part.isEmpty() || part.equals("..")) continue;
+            if (part.equals(".") || part.isEmpty() || part.equals("..")) {
+                continue;
+            }
             DocumentFile next = current.findFile(part);
             if (next != null && !next.isDirectory()) {
                 next = null;
@@ -448,37 +519,53 @@ public class StorageHelper {
     }
 
     public static String normalizeRelativePath(String path) {
-        if (path == null) return "";
+        if (path == null) {
+            return "";
+        }
         String p = path.trim().replace('\\', '/');
-        while (p.startsWith("/")) p = p.substring(1);
-        while (p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        while (p.startsWith("/")) {
+            p = p.substring(1);
+        }
+        while (p.endsWith("/")) {
+            p = p.substring(0, p.length() - 1);
+        }
         return p;
     }
 
     public static String getParentRelativePath(String path) {
         String p = normalizeRelativePath(path);
         int idx = p.lastIndexOf('/');
-        if (idx == -1) return "";
+        if (idx == -1) {
+            return "";
+        }
         return p.substring(0, idx);
     }
 
     public static String getFileName(String path) {
         String p = normalizeRelativePath(path);
         int idx = p.lastIndexOf('/');
-        if (idx == -1) return p;
+        if (idx == -1) {
+            return p;
+        }
         return p.substring(idx + 1);
     }
 
     public static String getFileExtension(String name) {
-        if (name == null) return "";
+        if (name == null) {
+            return "";
+        }
         int idx = name.lastIndexOf('.');
-        if (idx == -1 || idx == name.length() - 1) return "";
+        if (idx == -1 || idx == name.length() - 1) {
+            return "";
+        }
         return name.substring(idx + 1).toLowerCase();
     }
 
     public static String getMimeType(String fileName, String fallback) {
         String ext = getFileExtension(fileName);
-        if (ext.isEmpty()) return fallback != null ? fallback : "application/octet-stream";
+        if (ext.isEmpty()) {
+            return fallback != null ? fallback : "application/octet-stream";
+        }
 
         // Handle common web & media formats accurately
         switch (ext) {
@@ -542,7 +629,9 @@ public class StorageHelper {
                 return "font/ttf";
             default:
                 String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
-                if (mime != null) return mime;
+                if (mime != null) {
+                    return mime;
+                }
                 return fallback != null ? fallback : "application/octet-stream";
         }
     }

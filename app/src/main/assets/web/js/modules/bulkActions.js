@@ -2,9 +2,9 @@
  * PouchStream Bulk Operations & Actions Drawer Module
  * Handles multi-selection bar, bulk download, bulk zip, bulk delete, and bulk move.
  */
-import { Api } from '../api.js';
-import { State } from '../state.js';
-import { UI } from '../ui.js';
+import { Api } from '../api.js?v=3';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
 
 export function setupBulkActions(options = {}) {
     const { navigateTo, renderActiveTable } = options;
@@ -184,6 +184,7 @@ export function setupBulkActions(options = {}) {
             }
             UI.showToast('Bulk Delete', `${ok} deleted${fail ? `, ${fail} failed` : ''}`, fail ? 'danger' : 'success');
             State.clearSelection();
+            window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
             if (navigateTo) navigateTo(State.currentPath, true);
         });
     }

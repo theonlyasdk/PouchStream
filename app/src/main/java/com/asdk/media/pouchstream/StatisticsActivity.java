@@ -15,6 +15,12 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+
+import androidx.activity.EdgeToEdge;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
@@ -65,7 +71,14 @@ public class StatisticsActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ThemeHelper.applyFromPrefs(this);
         super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
         setContentView(R.layout.activity_statistics);
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.stats_root), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -273,6 +286,8 @@ public class StatisticsActivity extends AppCompatActivity {
 
                 tvMethod.setText(req.method);
                 tvStatus.setText(String.valueOf(req.statusCode));
+                tvStatus.setTextColor(ContextCompat.getColor(this,
+                        req.statusCode >= 400 ? R.color.media_danger : R.color.media_accent));
                 tvPath.setText(req.path);
                 tvTime.setText(timeFormat.format(new Date(req.timestamp)));
                 tvDetails.setText(req.ip + " • " + ServerStatsManager.formatBytes(req.bytesSent) + " • " + req.durationMs + "ms");

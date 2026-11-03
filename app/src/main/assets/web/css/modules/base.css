@@ -126,6 +126,52 @@ select.form-select,
     flex-shrink: 0;
 }
 
+/* Collapse labelled toolbar actions to icon-only when horizontal room runs out
+   (for example on iPad-sized viewports). The toolbar owns the query so the
+   state follows the real workspace width, including sidebar collapse. */
+#portalToolbar {
+    container-type: inline-size;
+    container-name: portal-toolbar;
+}
+
+@container portal-toolbar (max-width: 900px) {
+    #portalToolbar .portal-header-btn {
+        padding: 0 0.95rem;
+    }
+
+    #portalToolbar .portal-header-btn > span {
+        display: none;
+    }
+
+    #portalToolbar .filter-flush-input {
+        width: 150px;
+    }
+
+    #portalToolbar .filter-flush-input:focus {
+        width: 200px;
+    }
+}
+
+@container portal-toolbar (max-width: 620px) {
+    #portalToolbar .portal-header-btn {
+        padding: 0 0.7rem;
+    }
+
+    #portalToolbar .filter-icon-addon {
+        padding-left: 0.65rem;
+        padding-right: 0.25rem;
+    }
+
+    #portalToolbar .filter-flush-input {
+        width: 84px;
+        padding-right: 0.5rem;
+    }
+
+    #portalToolbar .filter-flush-input:focus {
+        width: 150px;
+    }
+}
+
 .portal-workspace {
     flex: 1;
     overflow-y: auto;
@@ -206,7 +252,10 @@ select.form-select,
 
 .topbar-url-flush-input {
     height: 100%;
-    width: 220px;
+    flex: 1 1 auto;
+    min-width: 0;
+    /* Starting width; app.js resizes this block so its left border aligns with Download ZIP. */
+    width: 180px;
     background: transparent !important;
     border: none !important;
     outline: none !important;

@@ -1,9 +1,9 @@
 /**
  * Subtitles and Audio Tracks Manager for Video Player
  */
-import { Api } from '../api.js';
-import { State } from '../state.js';
-import { UI } from '../ui.js';
+import { Api } from '../api.js?v=3';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
 
 export const SubtitlesManager = {
     player: null,
@@ -14,6 +14,10 @@ export const SubtitlesManager = {
         // Normalize line endings and strip BOM
         let text = srtText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
 
+        if (text.startsWith('WEBVTT')) {
+            return text;
+        }
+
         // Convert SRT commas in timestamps to periods (00:00:01,234 --> 00:00:03,567)
         text = text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
         text = text.replace(/(\d{2}:\d{2}),(\d{3})/g, '00:$1.$2');
@@ -22,10 +26,13 @@ export const SubtitlesManager = {
     },
 
     clearSubtitles() {
-        this.player.activeBlobUrls.forEach(url => {
-            try { URL.revokeObjectURL(url); } catch (_) {}
-        });
-        this.player.activeBlobUrls = [];
+        if (!this.player) return;
+        if (this.player.activeBlobUrls) {
+            this.player.activeBlobUrls.forEach(url => {
+                try { URL.revokeObjectURL(url); } catch (_) {}
+            });
+            this.player.activeBlobUrls = [];
+        }
         this.player.availableSubtitles = [];
         this.player.customTracks = [];
         this.player.currentSubTrackId = 'off';
@@ -49,7 +56,7 @@ export const SubtitlesManager = {
         const subTextEl = document.getElementById('videoSubtitleText');
         if (!subOverlay || !subTextEl) return;
 
-        if (this.player.currentSubTrackId === 'off' || !this.player.videoEl) {
+        if (!this.player || this.player.currentSubTrackId === 'off' || !this.player.videoEl) {
             subOverlay.classList.add('d-none');
             subTextEl.textContent = '';
             return;
@@ -111,7 +118,7 @@ export const SubtitlesManager = {
             btn.type = 'button';
             btn.setAttribute('data-sub-id', sub.id);
             const badge = sub.isAutoMatch ? '<span class="badge bg-primary ms-auto" style="font-size: 0.65rem;">Auto</span>' : '';
-            btn.innerHTML = `<ion-icon name="document-text-outline"></ion-icon> <span class="text-truncate me-2">${this.player.escapeHtml(sub.label)}</span>${badge}`;
+            btn.innerHTML = `<ion-icon name="document-text-outline"></ion-icon> <span class="text-truncate me-2">${this.escapeHtml(sub.label)}</span>${badge}`;
             btn.addEventListener('click', () => this.selectSubtitleTrack(sub.id));
             subsList.appendChild(btn);
         });
@@ -128,7 +135,7 @@ export const SubtitlesManager = {
                     btn.type = 'button';
                     btn.setAttribute('data-sub-id', trackId);
                     const label = track.label || track.language || `Track ${i + 1}`;
-                    btn.innerHTML = `<ion-icon name="subtitles-outline"></ion-icon> <span class="text-truncate">${this.player.escapeHtml(label)} (Embedded)</span>`;
+                    btn.innerHTML = `<ion-icon name="subtitles-outline"></ion-icon> <span class="text-truncate">${this.escapeHtml(label)} (Embedded)</span>`;
                     btn.addEventListener('click', () => this.selectSubtitleTrack(trackId));
                     subsList.appendChild(btn);
                 }
@@ -473,8 +480,8 @@ export const SubtitlesManager = {
             btn.type = 'button';
             btn.setAttribute('data-audio-id', trackId);
             const label = track.label || track.language || `Audio Track ${i + 1}`;
-            const langBadge = track.language ? ` <span class="badge bg-secondary ms-1" style="font-size:0.65rem;">${this.player.escapeHtml(track.language)}</span>` : '';
-            btn.innerHTML = `<ion-icon name="${isActive ? 'volume-high' : 'volume-medium'}"></ion-icon> <span>${this.player.escapeHtml(label)}</span>${langBadge}`;
+            const langBadge = track.language ? ` <span class="badge bg-secondary ms-1" style="font-size:0.65rem;">${this.escapeHtml(track.language)}</span>` : '';
+            btn.innerHTML = `<ion-icon name="${isActive ? 'volume-high' : 'volume-medium'}"></ion-icon> <span>${this.escapeHtml(label)}</span>${langBadge}`;
             btn.addEventListener('click', () => {
                 tracks.forEach((t, j) => { t.enabled = j === i; });
                 this.player.currentAudioTrackId = trackId;

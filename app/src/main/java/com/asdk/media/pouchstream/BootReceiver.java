@@ -16,7 +16,9 @@ public class BootReceiver extends BroadcastReceiver {
 
             SharedPreferences prefs = context.getSharedPreferences(ServerService.PREFS_NAME, Context.MODE_PRIVATE);
             boolean autoStart = prefs.getBoolean(ServerService.KEY_AUTO_START, true);
-            if (!autoStart) return;
+            if (!autoStart) {
+                return;
+            }
             boolean wasRunning = prefs.getBoolean(ServerService.KEY_WAS_RUNNING, false);
             String uriStr = prefs.getString(ServerService.KEY_FOLDER_URI, null);
             if (wasRunning && uriStr != null) {

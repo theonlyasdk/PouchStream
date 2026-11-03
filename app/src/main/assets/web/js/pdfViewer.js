@@ -73,6 +73,16 @@ export const PdfViewer = {
 
     close() {
         if (!this.activePath) return;
+        // Exit native fullscreen if active
+        try {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+                if (exit) {
+                    const p = exit.call(document);
+                    if (p && p.catch) p.catch(() => {});
+                }
+            }
+        } catch (_) {}
         try {
             const raw = localStorage.getItem('pouchstream:lastOpenedFile');
             if (raw) {

@@ -1,8 +1,8 @@
 /**
  * PouchStream In-Editor Module (Monaco Editor Integration)
  */
-import { Api } from './api.js';
-import { UI } from './ui.js';
+import { Api } from './api.js?v=3';
+import { UI } from './ui.js?v=3';
 
 export const Editor = {
     activePath: null,
@@ -263,6 +263,13 @@ export const Editor = {
             }
         });
 
+        window.addEventListener('beforeunload', (e) => {
+            if (this.isDirty) {
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
         // Preload Monaco in background
         this.ensureMonaco().catch(e => {
             console.warn('Monaco preloading deferred:', e.message);
@@ -270,6 +277,16 @@ export const Editor = {
     },
 
     close() {
+        this.isDirty = false;
+        try {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+                if (exit) {
+                    const p = exit.call(document);
+                    if (p && p.catch) p.catch(() => {});
+                }
+            }
+        } catch (_) {}
         try {
             const raw = localStorage.getItem('pouchstream:lastOpenedFile');
             if (raw) {
@@ -277,6 +294,7 @@ export const Editor = {
                 if (obj && obj.path === this.activePath && obj.type === 'editor') localStorage.removeItem('pouchstream:lastOpenedFile');
             }
         } catch {}
+        this.activePath = null;
         const editorView = document.getElementById('contentEditorView');
         const workspaceView = document.getElementById('workspaceView');
         const toolbar = document.getElementById('portalToolbar');
@@ -328,6 +346,7 @@ export const Editor = {
             content = data.content || '';
         } catch (e) {
             UI.showToast('Editor Error', e.message, 'danger');
+            this.close();
             return;
         }
 

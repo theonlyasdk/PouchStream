@@ -1,8 +1,8 @@
 /**
  * PouchStream Image Previewer Component Module
  */
-import { State } from './state.js';
-import { UI } from './ui.js';
+import { State } from './state.js?v=3';
+import { UI } from './ui.js?v=3';
 
 export const ImageViewer = {
     onCloseCallback: null,
@@ -103,6 +103,72 @@ export const ImageViewer = {
                 if (e.target.closest('.portal-toolbar')) return;
                 this.toggleFitOrActual();
             });
+
+            // Touch gestures (single finger pan, two-finger pinch-to-zoom)
+            let touchStartX = 0;
+            let touchStartY = 0;
+            let touchInitialPanX = 0;
+            let touchInitialPanY = 0;
+            let touchInitialDist = 0;
+            let touchInitialZoom = 1.0;
+            let isTouchDragging = false;
+
+            const getTouchDistance = (touches) => {
+                return Math.hypot(
+                    touches[0].clientX - touches[1].clientX,
+                    touches[0].clientY - touches[1].clientY
+                );
+            };
+
+            this.stageEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isTouchDragging = true;
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    touchInitialPanX = this.panX;
+                    touchInitialPanY = this.panY;
+                } else if (e.touches.length === 2) {
+                    isTouchDragging = false;
+                    touchInitialDist = getTouchDistance(e.touches);
+                    touchInitialZoom = this.zoomLevel;
+                }
+            }, { passive: true });
+
+            this.stageEl.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && isTouchDragging) {
+                    e.preventDefault();
+                    const dx = e.touches[0].clientX - touchStartX;
+                    const dy = e.touches[0].clientY - touchStartY;
+                    this.panX = touchInitialPanX + dx;
+                    this.panY = touchInitialPanY + dy;
+                    this.applyTransform();
+                } else if (e.touches.length === 2 && touchInitialDist > 0) {
+                    e.preventDefault();
+                    const dist = getTouchDistance(e.touches);
+                    const scale = dist / touchInitialDist;
+                    this.fitMode = false;
+                    let newZoom = touchInitialZoom * scale;
+                    newZoom = Math.max(0.1, Math.min(10.0, Math.round(newZoom * 100) / 100));
+                    this.zoomLevel = newZoom;
+                    this.applyTransform();
+                }
+            }, { passive: false });
+
+            const endTouch = (e) => {
+                if (e.touches.length === 1) {
+                    isTouchDragging = true;
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    touchInitialPanX = this.panX;
+                    touchInitialPanY = this.panY;
+                    touchInitialDist = 0;
+                } else if (e.touches.length === 0) {
+                    isTouchDragging = false;
+                    touchInitialDist = 0;
+                }
+            };
+            this.stageEl.addEventListener('touchend', endTouch);
+            this.stageEl.addEventListener('touchcancel', endTouch);
         }
 
         // Image load & error handlers
@@ -235,6 +301,17 @@ export const ImageViewer = {
     },
 
     close() {
+        // Exit native fullscreen if active
+        try {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+                if (exit) {
+                    const p = exit.call(document);
+                    if (p && p.catch) p.catch(() => {});
+                }
+            }
+        } catch (_) {}
+
         try {
             const raw = localStorage.getItem('pouchstream:lastOpenedFile');
             if (raw) {

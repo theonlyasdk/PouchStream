@@ -1,9 +1,9 @@
 /**
  * Workspace Marquee Drag Selection & Keyboard Shortcuts Navigation
  */
-import { State } from '../state.js';
-import { UI } from '../ui.js';
-import { AudioPlayer } from '../audioPlayer.js';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
+import { AudioPlayer } from '../audioPlayer.js?v=3';
 
 let activeRenameDismiss = null;
 
@@ -114,6 +114,7 @@ export function setupDragSelection() {
         isDragging = false;
         marquee.classList.add('d-none');
         marquee.style.height = '0px';
+        window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
     };
 
     window.addEventListener('mouseup', finishDrag);
@@ -232,6 +233,7 @@ export function setupKeyboardNavigation(options = {}) {
             State.selectedPaths.clear();
             rows.forEach(r => r.classList.remove('row-selected'));
             UI.updateSelectionUI();
+            window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
             return;
         }
 
@@ -260,6 +262,7 @@ export function setupKeyboardNavigation(options = {}) {
                 targetRow.classList.add('row-selected');
             }
             UI.updateSelectionUI();
+            window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
             targetRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         } else if (isUp) {
             e.preventDefault();
@@ -278,6 +281,7 @@ export function setupKeyboardNavigation(options = {}) {
                 targetRow.classList.add('row-selected');
             }
             UI.updateSelectionUI();
+            window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
             targetRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
     });

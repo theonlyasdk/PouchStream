@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app intentionally uses Media3 experimental (UnstableApi) APIs. Java has
+     no @OptIn, so annotation at any single declaration just pushes the requirement
+     onto its callers. This is the lint-documented project-wide opt-in for
+     UnsafeOptInUsageError only; every other check keeps its normal severity. -->
+<lint>
+    <issue id="UnsafeOptInUsageError">
+        <option name="opt-in" value="androidx.media3.common.util.UnstableApi" />
+    </issue>
+</lint>

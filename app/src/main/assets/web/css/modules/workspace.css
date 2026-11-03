@@ -295,6 +295,206 @@
     position: relative;
 }
 
+/* Video tab row thumbnails: 16:9 frame with shimmer until the server image lands */
+.video-name-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.video-name-text {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.video-thumb-frame {
+    position: relative;
+    flex: 0 0 64px;
+    width: 64px;
+    height: 36px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #141414;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.video-thumb-img {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+
+.video-thumb-frame.is-loaded .video-thumb-img {
+    opacity: 1;
+}
+
+.video-thumb-shimmer {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(100deg, #151515 20%, #262626 40%, #151515 60%);
+    background-size: 220% 100%;
+    animation: videoThumbShimmer 1.15s linear infinite;
+}
+
+.video-thumb-frame.is-loaded .video-thumb-shimmer,
+.video-thumb-frame.is-failed .video-thumb-shimmer {
+    display: none;
+}
+
+.video-thumb-fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    margin: auto;
+    color: #6b7280;
+    font-size: 1rem;
+    display: none;
+}
+
+.video-thumb-frame.is-failed .video-thumb-fallback {
+    display: block;
+}
+
+@keyframes videoThumbShimmer {
+    0% { background-position: 180% 0; }
+    100% { background-position: -80% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .video-thumb-shimmer {
+        animation: none;
+    }
+}
+
+/* Watch-progress sync conflict prompt (web portal ↔ phone player)
+   Rendered as a standard Bootstrap modal so it shares backdrop,
+   focus and dismissal behavior with every other dialog. */
+.sync-conflict-dialog {
+    max-width: 460px;
+}
+
+.sync-conflict-card {
+    padding: 0;
+    color: #d1d5db;
+    overflow: hidden;
+}
+
+/* Header: title as the dominant element */
+.sync-conflict-card h5 {
+    margin: 0 !important;
+    padding: 1rem 1.25rem 0.85rem;
+    background: #070707;
+    border-bottom: 1px solid #495057;
+    color: #ffffff;
+    font-size: 1.4rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+}
+
+/* File + explanation, with a media icon on the left */
+.sync-conflict-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem 1.1rem;
+}
+
+.sync-conflict-meta-icon {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    font-size: 1.6rem;
+    color: #9ca3af;
+}
+
+.sync-conflict-meta-text {
+    min-width: 0;
+}
+
+.sync-conflict-filename {
+    margin: 0 !important;
+    color: #ffffff !important;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.sync-conflict-desc {
+    margin: 0.2rem 0 0 !important;
+    color: #e5e7eb !important;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+/* Choice rows: icon, label, then a large time value on the right */
+.sync-conflict-card .btn {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    width: calc(100% - 2.5rem) !important;
+    margin: 0 1.25rem 0.6rem !important;
+    padding: 0.65rem 0.9rem;
+    background: #000000;
+    border: 1px solid #495057 !important;
+    border-radius: 0 !important;
+    color: #e5e7eb;
+    text-align: left;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    box-shadow: none !important;
+    transition: none !important;
+}
+
+.sync-conflict-choice-icon {
+    flex-shrink: 0;
+    font-size: 1.5rem;
+    color: inherit;
+}
+
+.sync-conflict-choice-label {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+}
+
+.sync-conflict-choice-time {
+    margin-left: auto;
+    color: #ffffff !important;
+    font-size: 1.7rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.sync-conflict-card .btn:last-child {
+    margin-bottom: 1.25rem !important;
+}
+
+.sync-conflict-card .btn:hover,
+.sync-conflict-card .btn:focus-visible {
+    background: #e5e7eb !important;
+    border-color: #e5e7eb !important;
+    color: #000000 !important;
+}
+
+.sync-conflict-card .btn:hover .sync-conflict-choice-time,
+.sync-conflict-card .btn:focus-visible .sync-conflict-choice-time {
+    color: #000000 !important;
+}
+
+.sync-conflict-card .btn:disabled {
+    opacity: 0.45;
+}
+
 /* Drag to select content-area bounded marquee overlay */
 .selection-marquee {
     position: absolute;

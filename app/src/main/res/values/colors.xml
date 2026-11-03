@@ -11,4 +11,33 @@
     <color name="brand_on_primary">#FFFFFF</color>
     <color name="divider_color">#1F000000</color>
     <color name="stats_chip_bg">#0F000000</color>
+
+    <!-- Native media player (VLC-style dark surfaces, brand blue accent) -->
+    <color name="media_accent">#FF2196F3</color>
+    <color name="media_surface">#FF1E1E1E</color>
+    <!-- Player top/bottom chrome: the same surface at 70% so the video shows through. -->
+    <color name="media_surface_translucent">#B31E1E1E</color>
+    <color name="player_background">#FF000000</color>
+    <color name="player_scrim">#CC000000</color>
+    <color name="player_control_scrim">#8C000000</color>
+    <color name="player_text_primary">#FFFFFFFF</color>
+    <color name="player_text_secondary">#B3FFFFFF</color>
+    <color name="player_seeker_track">#40FFFFFF</color>
+    <color name="player_ripple">#662196F3</color>
+    <color name="player_badge_checked">@color/media_accent</color>
+    <color name="player_surface_dark">#FF121212</color>
+    <color name="player_row_secondary">#FF9E9E9E</color>
+    <color name="player_divider">#1FFFFFFF</color>
+    <color name="player_next_chipple">#E61565C0</color>
+
+    <!-- Bottom-sheet actions (row kebab menu) -->
+    <color name="media_sheet">#FF161616</color>
+    <color name="media_sheet_item">#FF202B36</color>
+    <color name="media_sheet_text">#FFE6EDF4</color>
+    <color name="media_sheet_icon">#FF8FA9BD</color>
+    <color name="media_danger">#FFF28B82</color>
+
+    <!-- Material 2 player chrome -->
+    <color name="player_icon">#E6FFFFFF</color>
+    <color name="player_snackbar">#FF323232</color>
 </resources>

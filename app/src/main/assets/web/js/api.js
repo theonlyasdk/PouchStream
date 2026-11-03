@@ -20,6 +20,13 @@ export const Api = {
         return await res.json();
     },
 
+    async kickIp(ip, seconds) {
+        const suffix = seconds ? `&seconds=${encodeURIComponent(seconds)}` : '';
+        const res = await fetch(`/api/kick_ip?ip=${encodeURIComponent(ip)}${suffix}`, { method: 'POST' });
+        if (!res.ok) throw new Error('Failed to kick client');
+        return await res.json();
+    },
+
     async unblockIp(ip) {
         const res = await fetch(`/api/unblock_ip?ip=${encodeURIComponent(ip)}`, { method: 'POST' });
         if (!res.ok) throw new Error('Failed to unblock IP');

@@ -204,7 +204,9 @@ public class ServerService extends Service {
 
     private void acquireWifiLock() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        if (!prefs.getBoolean(KEY_KEEP_AWAKE, false)) return;
+        if (!prefs.getBoolean(KEY_KEEP_AWAKE, false)) {
+            return;
+        }
         if (wifiLock == null) {
             WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
             if (wm != null) {
@@ -303,7 +305,9 @@ public class ServerService extends Service {
         int[] fallbackPorts = new int[]{port, 8081, 8000, 8888, 9000, 7000};
         // Deduplicate and keep order: original first, then others
         java.util.LinkedHashSet<Integer> candidates = new java.util.LinkedHashSet<>();
-        for (int p : fallbackPorts) candidates.add(p);
+        for (int p : fallbackPorts) {
+            candidates.add(p);
+        }
         // Also try 0 (random) as last resort if all busy
         boolean isPortBusyError = false;
 
@@ -319,7 +323,9 @@ public class ServerService extends Service {
                 lastEx = e;
                 String msg = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
                 isPortBusyError = msg.contains("in use") || msg.contains("eaddrinuse") || msg.contains("bind") || msg.contains("already");
-                if (!isPortBusyError) break; // non-port error, don't try others
+                if (!isPortBusyError) {
+                    break; // non-port error, don't try others
+                }
                 AppLogger.log("ServerService", "Port " + cand + " busy, trying next: " + msg);
                 if (cand != port) {
                     // close any partial
@@ -379,7 +385,9 @@ public class ServerService extends Service {
     }
 
     private final Runnable networkCheckRunnable = () -> {
-        if (!isRunning() || server == null) return;
+        if (!isRunning() || server == null) {
+            return;
+        }
         String newIp = NetworkUtils.getLocalIpAddress(ServerService.this);
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         int currentPort = server.getListeningPort() > 0 ? server.getListeningPort() : prefs.getInt(KEY_PORT, 8080);
@@ -406,9 +414,13 @@ public class ServerService extends Service {
 
     private static boolean addressesChanged(List<NetworkUtils.NetworkAddress> newAddresses) {
         synchronized (STATE_LOCK) {
-            if (allAddresses.size() != newAddresses.size()) return true;
+            if (allAddresses.size() != newAddresses.size()) {
+                return true;
+            }
             for (int i = 0; i < allAddresses.size(); i++) {
-                if (!allAddresses.get(i).address.equals(newAddresses.get(i).address)) return true;
+                if (!allAddresses.get(i).address.equals(newAddresses.get(i).address)) {
+                    return true;
+                }
             }
             return false;
         }
@@ -624,14 +636,18 @@ public class ServerService extends Service {
     private final Runnable notificationStatsRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!isRunning() || server == null) return;
+            if (!isRunning() || server == null) {
+                return;
+            }
             updateNotificationStats();
             mainHandler.postDelayed(this, 2000);
         }
     };
 
     private void updateNotificationStats() {
-        if (!isRunning() || storage == null) return;
+        if (!isRunning() || storage == null) {
+            return;
+        }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             try {

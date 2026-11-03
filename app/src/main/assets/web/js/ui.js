@@ -1,7 +1,7 @@
 /**
  * PouchStream UI & Presentation Module
  */
-import { State } from './state.js';
+import { State } from './state.js?v=3';
 
 export const UI = {
     formatBytes(bytes) {
@@ -109,9 +109,18 @@ export const UI = {
 
     isDoubleClickNav() {
         try {
-            return localStorage.getItem('ui.nav:double_click_nav') !== 'false';
+            const saved = localStorage.getItem('ui.nav:double_click_nav');
+            if (saved !== null) {
+                return saved === 'true';
+            }
+            const isTouchOrMobile = (typeof window !== 'undefined') && (
+                window.innerWidth < 768 ||
+                'ontouchstart' in window ||
+                (navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
+            );
+            return !isTouchOrMobile;
         } catch (_) {
-            return true;
+            return false;
         }
     },
 
@@ -192,7 +201,7 @@ export const UI = {
     },
 
     updateSortIndicators() {
-        ['name', 'format', 'size', 'lastModified'].forEach(field => {
+        ['name', 'type', 'size', 'lastModified'].forEach(field => {
             const indicator = document.getElementById(`sortIndicator${field.charAt(0).toUpperCase() + field.slice(1)}`);
             if (indicator) {
                 if (State.sortField === field) {
@@ -222,6 +231,10 @@ export const UI = {
 
         const items = State.getFilteredItems();
         tbody.innerHTML = '';
+        if (this._thumbObserver) {
+            this._thumbObserver.disconnect();
+            this._thumbObserver = null;
+        }
 
         // Render Parent row if inside subfolder
         if (State.currentPath) {
@@ -291,7 +304,15 @@ export const UI = {
             const dateStr = this.formatDate(item.lastModified);
             const typeStr = item.isDirectory ? 'Directory' : (item.extension ? item.extension.toUpperCase() : 'File');
 
+            const showThumb = State.activeCategory === 'video' && isVideo;
+            const thumbUrl = `/api/thumbnail?path=${encodeURIComponent(item.path)}&v=${item.lastModified || 0}-${item.size || 0}`;
             const isFav = State.isFavorite(item.path);
+            const nameMarkup = `
+                    <span class="fw-bold text-body file-name-label">${this.escapeHtml(item.name)}</span>
+                    <button type="button" class="btn btn-sm p-0 border-0 bg-transparent ms-2 star-btn ${isFav ? 'is-fav' : ''}" data-star-path="${this.escapeHtml(item.path)}" title="${isFav ? 'Unstar' : 'Star'}">
+                        <ion-icon name="${isFav ? 'star' : 'star-outline'}" style="color:${isFav ? '#facc15' : '#6b7280'}; font-size:1rem;"></ion-icon>
+                    </button>`;
+
             tr.innerHTML = `
                 <td class="text-center p-0" style="width:36px; vertical-align:middle; cursor:pointer; padding-left:5.5px !important; padding-right:0 !important;" data-icon-cell>
                     <div style="width:22px; height:22px; display:flex; align-items:center; justify-content:center; margin:0 auto;">
@@ -300,10 +321,14 @@ export const UI = {
                     </div>
                 </td>
                 <td class="text-truncate" style="max-width: 320px; padding-left:5.5px !important;" title="${this.escapeHtml(item.name)}" data-name-cell>
-                    <span class="fw-bold text-body file-name-label">${this.escapeHtml(item.name)}</span>
-                    <button type="button" class="btn btn-sm p-0 border-0 bg-transparent ms-2 star-btn ${isFav ? 'is-fav' : ''}" data-star-path="${this.escapeHtml(item.path)}" title="${isFav ? 'Unstar' : 'Star'}">
-                        <ion-icon name="${isFav ? 'star' : 'star-outline'}" style="color:${isFav ? '#facc15' : '#6b7280'}; font-size:1rem;"></ion-icon>
-                    </button>
+                    ${showThumb ? `<div class="video-name-cell">
+                        <div class="video-thumb-frame" data-thumb-src="${this.escapeHtml(thumbUrl)}">
+                            <span class="video-thumb-shimmer" aria-hidden="true"></span>
+                            <ion-icon name="videocam" class="video-thumb-fallback" aria-hidden="true"></ion-icon>
+                            <img class="video-thumb-img" alt="" decoding="async" loading="lazy">
+                        </div>
+                        <div class="video-name-text">${nameMarkup}</div>
+                    </div>` : nameMarkup}
                 </td>
                 <td class="text-muted small text-nowrap" style="width: 100px;">
                     ${typeStr}
@@ -520,8 +545,42 @@ export const UI = {
 
             tbody.appendChild(tr);
         });
+        this.setupVideoThumbnails(tbody);
         // notify bulk bar
         window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
+    },
+
+    setupVideoThumbnails(tbody) {
+        const frames = Array.from(tbody.querySelectorAll('.video-thumb-frame[data-thumb-src]'));
+        if (frames.length === 0) return;
+
+        const load = (frame) => {
+            if (frame.dataset.thumbLoading === '1') return;
+            frame.dataset.thumbLoading = '1';
+            const img = frame.querySelector('.video-thumb-img');
+            if (!img) return;
+            const done = () => frame.classList.add('is-loaded');
+            const fail = () => frame.classList.add('is-failed');
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', fail, { once: true });
+            img.src = frame.getAttribute('data-thumb-src');
+            if (img.complete && img.naturalWidth > 0) done();
+        };
+
+        if (!('IntersectionObserver' in window)) {
+            frames.forEach(load);
+            return;
+        }
+
+        const observer = new IntersectionObserver((entries, obs) => {
+            entries.forEach(entry => {
+                if (!entry.isIntersecting) return;
+                obs.unobserve(entry.target);
+                load(entry.target);
+            });
+        }, { root: null, rootMargin: '240px 0px', threshold: 0.01 });
+        this._thumbObserver = observer;
+        frames.forEach(frame => observer.observe(frame));
     },
 
     renderSidebarStats() {

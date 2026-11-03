@@ -8,8 +8,12 @@ and serves the Web UI directly from app/src/main/assets/web.
 import os
 import sys
 import json
+import time
+import hashlib
 import mimetypes
 import argparse
+import shutil
+import subprocess
 import email.parser
 import email.policy
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -19,6 +23,21 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.normpath(os.path.join(SCRIPT_DIR, ".."))
 WEB_DIR = os.path.join(PROJECT_ROOT, "app", "src", "main", "assets", "web")
 DEFAULT_SHARED_DIR = os.path.join(PROJECT_ROOT, "testdata", "dev_sample_data")
+THUMB_CACHE_DIR = os.path.join(PROJECT_ROOT, "build", "dev_thumbs")
+THUMB_WIDTH = 320
+THUMB_MAX_WIDTH = 1920
+THUMB_JPEG_QUALITY = 4  # ffmpeg -q:v scale (2 best .. 31 worst), roughly quality 80
+THUMB_SEEK_RATIO = 0.3  # same frame position the Android server uses
+VIDEO_EXTS = {
+    "mp4", "m4v", "mkv", "webm", "mov", "avi", "wmv", "flv",
+    "mpg", "mpeg", "ts", "m2ts", "3gp", "3g2", "vob", "ogv", "divx",
+}
+# ffmpeg is not required to preview the UI, but thumbnails need it.
+FFMPEG_CANDIDATES = [
+    r"C:\Program Files\File Converter\ffmpeg.exe",
+    r"C:\ffmpeg\bin\ffmpeg.exe",
+    r"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
+]
 
 # Ensure common media/web types are registered
 mimetypes.add_type("video/mp4", ".mp4")
@@ -31,7 +50,131 @@ mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("font/woff", ".woff")
 mimetypes.add_type("font/ttf", ".ttf")
 
-def create_sample_files(target_dir):
+
+def find_ffmpeg(explicit=None):
+    """Locate ffmpeg: --ffmpeg flag, POUCHSTREAM_FFMPEG env var, PATH, then known installs."""
+    for candidate in (explicit, os.environ.get("POUCHSTREAM_FFMPEG"), shutil.which("ffmpeg")):
+        if candidate and os.path.isfile(candidate):
+            return os.path.abspath(candidate)
+    for candidate in FFMPEG_CANDIDATES:
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+class ThumbnailCache:
+    """Disk-cached JPEG posters generated with ffmpeg, mirroring /api/thumbnail on the phone."""
+
+    def __init__(self, ffmpeg_path, cache_dir=THUMB_CACHE_DIR):
+        self.ffmpeg_path = ffmpeg_path
+        self.cache_dir = cache_dir
+        self._durations = {}
+
+    @property
+    def enabled(self):
+        return bool(self.ffmpeg_path)
+
+    def _cache_key(self, real_path, width):
+        stat = os.stat(real_path)
+        material = f"{real_path}|{int(stat.st_mtime)}|{stat.st_size}|{width}"
+        return hashlib.sha1(material.encode("utf-8")).hexdigest()
+
+    def duration_ms(self, real_path):
+        stat = os.stat(real_path)
+        key = (real_path, int(stat.st_mtime), stat.st_size)
+        if key in self._durations:
+            return self._durations[key]
+        duration = 0.0
+        try:
+            probe = subprocess.run(
+                [self.ffmpeg_path, "-hide_banner", "-i", real_path],
+                capture_output=True, text=True, timeout=30,
+                encoding="utf-8", errors="replace",
+            )
+            for line in probe.stderr.splitlines():
+                marker = "Duration: "
+                if marker in line:
+                    stamp = line.split(marker, 1)[1].split(",", 1)[0].strip()
+                    hh, mm, ss = stamp.split(":")
+                    duration = int(hh) * 3600 + int(mm) * 60 + float(ss)
+                    break
+        except Exception:
+            duration = 0.0
+        self._durations[key] = duration
+        return duration
+
+    @staticmethod
+    def normalize_width(value):
+        try:
+            width = int(value)
+        except (TypeError, ValueError):
+            return THUMB_WIDTH
+        return max(64, min(width, THUMB_MAX_WIDTH))
+
+    def get(self, real_path, width=THUMB_WIDTH):
+        """Return a cached JPEG path, generating it on first use. None if it cannot be made."""
+        if not self.enabled:
+            return None
+        width = self.normalize_width(width)
+        try:
+            cached = os.path.join(self.cache_dir, self._cache_key(real_path, width) + ".jpg")
+            if os.path.isfile(cached) and os.path.getsize(cached) > 0:
+                return cached
+            os.makedirs(self.cache_dir, exist_ok=True)
+            seek_seconds = self.duration_ms(real_path) * THUMB_SEEK_RATIO
+            tmp = cached + f".{os.getpid()}.tmp.jpg"
+            cmd = [self.ffmpeg_path, "-hide_banner", "-loglevel", "error"]
+            if seek_seconds > 0:
+                cmd += ["-ss", f"{seek_seconds:.3f}"]
+            cmd += [
+                "-i", real_path,
+                "-frames:v", "1",
+                "-vf", f"scale='min({width},iw)':-2",
+                "-q:v", str(THUMB_JPEG_QUALITY),
+                "-f", "mjpeg", "-y", tmp,
+            ]
+            result = subprocess.run(cmd, capture_output=True, timeout=90)
+            if result.returncode != 0 or not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                print(f"[DevServer] thumbnail failed for {real_path}: "
+                      f"{result.stderr.decode('utf-8', 'replace').strip()[:200]}")
+                return None
+            os.replace(tmp, cached)
+            return cached
+        except Exception as exc:
+            print(f"[DevServer] thumbnail error for {real_path}: {exc}")
+            return None
+
+
+def create_sample_videos(target_dir, ffmpeg_path):
+    """Small synthetic clips so the Videos tab and its thumbnails have something to show."""
+    if not ffmpeg_path:
+        return
+    samples = [
+        ("Sample - Color Bars.mp4", "smptebars=size=640x360:rate=24", 3),
+        ("Sample - Test Pattern.mp4", "testsrc2=size=640x360:rate=24", 5),
+        ("Sample - Motion.mp4", "mandelbrot=size=640x360:rate=24", 4),
+    ]
+    for name, source, seconds in samples:
+        out_path = os.path.join(target_dir, name)
+        if os.path.exists(out_path):
+            continue
+        for codec in (["-c:v", "libx264", "-preset", "veryfast"], ["-c:v", "mpeg4", "-q:v", "5"]):
+            cmd = [ffmpeg_path, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                   "-i", source, "-t", str(seconds), "-pix_fmt", "yuv420p",
+                   "-movflags", "+faststart"] + codec + ["-y", out_path]
+            try:
+                completed = subprocess.run(cmd, capture_output=True, timeout=120)
+                if completed.returncode == 0 and os.path.isfile(out_path) and os.path.getsize(out_path) > 0:
+                    break
+                error_text = completed.stderr.decode("utf-8", "replace").strip()
+                print(f"[DevServer] sample video {name} failed: {error_text[:200]}")
+            except Exception as exc:
+                print(f"[DevServer] sample video {name} error: {exc}")
+
+
+def create_sample_files(target_dir, ffmpeg_path=None):
     """Creates sample files and folders in the test directory if empty, for testing the UI."""
     os.makedirs(target_dir, exist_ok=True)
     sample_txt = os.path.join(target_dir, "welcome.txt")
@@ -50,6 +193,8 @@ def create_sample_files(target_dir):
     if not os.path.exists(sample_sub):
         with open(sample_sub, "w", encoding="utf-8") as f:
             f.write("// Sample script in subfolder\nconsole.log('PouchStream is running!');\n")
+
+    create_sample_videos(target_dir, ffmpeg_path)
 
 def parse_post_data(handler):
     content_type = handler.headers.get("Content-Type", "")
@@ -84,6 +229,43 @@ def parse_post_data(handler):
         fields[k] = v[0] if v else ""
     return fields, files
 
+
+def _entry_millis(entry, ms_key, sec_key):
+    """Reads a watch-state time as milliseconds, accepting old *Sec payloads."""
+    value = entry.get(ms_key)
+    try:
+        if value is not None:
+            return max(0, int(round(float(value))))
+        if entry.get(sec_key) is not None:
+            return max(0, int(round(float(entry[sec_key]) * 1000)))
+    except (TypeError, ValueError):
+        return None
+    return 0
+
+
+def _conflict_of(entry):
+    """Mirrors WatchStateStore.conflictOf for the portal's dev session."""
+    if not entry or entry.get("watched"):
+        return None
+    phone = int(entry.get("phonePosition") or 0)
+    web = int(entry.get("webPosition") or 0)
+    if phone < 5000 or web < 5000:
+        return None
+    resolved_at = int(entry.get("resolvedAt") or 0)
+    if int(entry.get("phoneAt") or 0) <= resolved_at:
+        return None
+    if int(entry.get("webAt") or 0) <= resolved_at:
+        return None
+    if abs(phone - web) <= 30000:
+        return None
+    duration = int(entry.get("duration") or 0)
+    if duration > 0 and (
+        phone >= duration * 0.95 or phone >= duration - 90000
+        or web >= duration * 0.95 or web >= duration - 90000
+    ):
+        return None
+    return {"path": entry.get("path", ""), "phone": phone, "web": web, "duration": duration}
+
 class PouchRequestHandler(BaseHTTPRequestHandler):
 
     def send_cors_headers(self):
@@ -97,6 +279,8 @@ class PouchRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if self.reject_if_kicked():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         query = parse_qs(parsed.query)
@@ -106,13 +290,153 @@ class PouchRequestHandler(BaseHTTPRequestHandler):
         else:
             self.serve_static(path)
 
+    def reject_if_kicked(self):
+        """Mirror the phone's temporary kick cooldown: 403 until it expires."""
+        ip = self.client_address[0]
+        until = self.server.kicked_until.get(ip)
+        if not until:
+            return False
+        remaining = until - time.time()
+        if remaining <= 0:
+            self.server.kicked_until.pop(ip, None)
+            return False
+        self.send_json_error(403, "Disconnected by the server administrator",
+                             retry_after=int(remaining) + 1)
+        return True
+
     def do_POST(self):
+        if self.reject_if_kicked():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         if path.startswith("/api/"):
             self.handle_api_post(path)
         else:
             self.send_error(404, "Not Found")
+
+    def do_PUT(self):
+        if self.reject_if_kicked():
+            return
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            self.handle_api_write(parsed.path, parse_qs(parsed.query), "PUT")
+        else:
+            self.send_error(404, "Not Found")
+
+    def do_DELETE(self):
+        if self.reject_if_kicked():
+            return
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/"):
+            self.handle_api_write(parsed.path, parse_qs(parsed.query), "DELETE")
+        else:
+            self.send_error(404, "Not Found")
+
+    def handle_api_write(self, path, query, method):
+        """Watch-state and player-settings sync, kept in memory for the dev session."""
+        if path == "/api/watch-state":
+            if method == "DELETE":
+                rel_path = query.get("path", [""])[0]
+                removed = self.server.watch_state.pop(rel_path, None) is not None
+                self.send_json({"success": removed, "path": rel_path})
+                return
+            body, _ = parse_post_data(self)
+            entries = []
+            if isinstance(body, dict) and isinstance(body.get("entries"), list):
+                entries = [e for e in body["entries"] if isinstance(e, dict) and e.get("path")]
+            elif isinstance(body, dict) and body.get("path"):
+                entries = [body]
+            if not entries:
+                self.send_json_error(400, "No watch-state entries supplied")
+                return
+            now = int(time.time() * 1000)
+            applied = 0
+            for entry in entries:
+                path_key = entry.get("path")
+                position_ms = _entry_millis(entry, "position", "positionSec")
+                duration_ms = _entry_millis(entry, "duration", "durationSec")
+                if position_ms is None or duration_ms is None:
+                    continue
+                source = "phone" if entry.get("source") == "phone" else "web"
+                state = self.server.watch_state.get(path_key) or {}
+                # Furthest position wins, exactly like WatchStateStore.
+                state["position"] = max(int(state.get("position") or 0), position_ms)
+                if duration_ms > 0:
+                    state["duration"] = duration_ms
+                if duration_ms > 0:
+                    near_end = position_ms >= duration_ms * 0.95 or position_ms >= duration_ms - 90000
+                    state["watched"] = bool(state.get("watched") or entry.get("watched") or near_end)
+                state["path"] = path_key
+                state["lastPlayed"] = max(int(state.get("lastPlayed") or 0), int(entry.get("lastPlayed") or now))
+                state["updatedAt"] = now
+                state["source"] = source
+                state[f"{source}Position"] = position_ms
+                state[f"{source}At"] = now
+                self.server.watch_state[path_key] = state
+                applied += 1
+            self.send_json({"success": True, "applied": applied})
+            return
+
+        if path == "/api/watch-state/resolve":
+            body, _ = parse_post_data(self)
+            path_key = body.get("path") if isinstance(body, dict) else None
+            source = body.get("source") if isinstance(body, dict) else None
+            if not path_key:
+                self.send_json_error(400, "Missing path")
+                return
+            if source not in ("phone", "web"):
+                self.send_json_error(400, "source must be phone or web")
+                return
+            state = self.server.watch_state.get(path_key)
+            if not state:
+                self.send_json_error(404, "No watch state for this file")
+                return
+            chosen = int(state.get(f"{source}Position") or 0)
+            now = int(time.time() * 1000)
+            state["position"] = max(0, chosen)
+            state["phonePosition"] = max(0, chosen)
+            state["webPosition"] = max(0, chosen)
+            state["phoneAt"] = now
+            state["webAt"] = now
+            state["resolvedAt"] = now
+            state["source"] = source
+            state["updatedAt"] = now
+            state["lastPlayed"] = now
+            self.send_json({"success": True, "source": source, "entry": state})
+            return
+
+        if path == "/api/player-settings":
+            body, _ = parse_post_data(self)
+            if not isinstance(body, dict):
+                body = {}
+            if isinstance(body.get("settings"), dict):
+                body = body["settings"]
+            self.server.player_settings.update(body)
+            self.send_json({
+                "success": True,
+                "applied": len(body),
+                "settings": dict(self.server.player_settings),
+            })
+            return
+
+        if path in ("/api/block_ip", "/api/unblock_ip"):
+            self.send_json({"success": True, "ip": query.get("ip", [""])[0]})
+            return
+
+        if path == "/api/kick_ip":
+            ip = query.get("ip", [""])[0].strip()
+            if not ip:
+                self.send_json_error(400, "Missing ip parameter")
+                return
+            try:
+                cooldown = max(5, min(300, int(query.get("seconds", ["20"])[0])))
+            except ValueError:
+                cooldown = 20
+            self.server.kicked_until[ip] = time.time() + cooldown
+            self.send_json({"success": True, "kickedIp": ip, "cooldownSeconds": cooldown})
+            return
+
+        self.send_json_error(404, "Endpoint not found")
 
     def serve_static(self, rel_path):
         if rel_path == "/" or not rel_path:
@@ -261,11 +585,98 @@ class PouchRequestHandler(BaseHTTPRequestHandler):
         elif path == "/api/stream":
             self.handle_stream(query)
 
+        elif path == "/api/thumbnail":
+            self.handle_thumbnail(query)
+
+        elif path == "/api/stats":
+            clients = [{
+                "ip": self.client_address[0],
+                "hostname": self.client_address[0],
+                "device": "Dev Browser",
+                "isActive": True,
+                "isBlocked": False,
+                "lastSeenAgoSeconds": 0,
+                "currentFile": "",
+                "transferRateFormatted": "0 B/s",
+                "totalServedFormatted": "0 B",
+                "totalRequests": 0,
+            }]
+            self.send_json({
+                "activeClients": len(clients),
+                "totalClientsSeen": len(clients),
+                "currentTransferRateFormatted": "0 B/s",
+                "totalBytesServedFormatted": "0 B",
+                "totalBytesServed": 0,
+                "totalRequests": 0,
+                "uptimeSeconds": int(time.time() - self.server.started_at),
+                "clients": clients,
+            })
+
+        elif path == "/api/watch-state":
+            conflicts = {}
+            for key, entry in self.server.watch_state.items():
+                conflict = _conflict_of(entry)
+                if conflict:
+                    conflicts[key] = conflict
+            self.send_json({
+                "success": True,
+                "entries": dict(self.server.watch_state),
+                "conflicts": conflicts,
+            })
+
+        elif path == "/api/player-settings":
+            self.send_json({"success": True, "settings": dict(self.server.player_settings)})
+
+        elif path in ("/api/block_ip", "/api/unblock_ip"):
+            self.send_json({"success": True, "ip": query.get("ip", [""])[0]})
+
+        elif path == "/api/kick_ip":
+            ip = query.get("ip", [""])[0].strip()
+            try:
+                cooldown = max(5, min(300, int(query.get("seconds", ["20"])[0])))
+            except ValueError:
+                cooldown = 20
+            if ip:
+                self.server.kicked_until[ip] = time.time() + cooldown
+            self.send_json({"success": True, "kickedIp": ip, "cooldownSeconds": cooldown})
+
         elif path == "/api/zip":
             self.handle_zip(query)
 
         else:
             self.send_json_error(404, "Endpoint not found")
+
+    def handle_thumbnail(self, query):
+        rel_path = query.get("path", [""])[0]
+        real_path = self.get_real_path(rel_path)
+        if not real_path or not os.path.isfile(real_path):
+            self.send_json_error(404, "File not found")
+            return
+        extension = os.path.splitext(real_path)[1].lstrip(".").lower()
+        if extension not in VIDEO_EXTS:
+            self.send_json_error(400, "Not a video file")
+            return
+
+        width = query.get("w", [str(THUMB_WIDTH)])[0]
+        thumb_path = self.server.thumbnails.get(real_path, width)
+        if not thumb_path:
+            self.send_json_error(404, "Thumbnail unavailable")
+            return
+
+        try:
+            with open(thumb_path, "rb") as f:
+                content = f.read()
+        except Exception as e:
+            self.send_json_error(500, f"Cannot read thumbnail: {e}")
+            return
+
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "public, max-age=86400")
+        self.send_cors_headers()
+        self.end_headers()
+        self.wfile.write(content)
 
     def handle_zip(self, query):
         import zipfile
@@ -439,6 +850,12 @@ class PouchRequestHandler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
 
     def handle_api_post(self, path):
+        if path in ("/api/watch-state", "/api/watch-state/resolve", "/api/player-settings", "/api/block_ip", "/api/unblock_ip",
+                    "/api/kick_ip"):
+            parsed = urlparse(self.path)
+            self.handle_api_write(path, parse_qs(parsed.query), "POST")
+            return
+
         fields, files = parse_post_data(self)
 
         if path == "/api/save":
@@ -540,11 +957,13 @@ class PouchRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(content)
 
-    def send_json_error(self, code, message):
+    def send_json_error(self, code, message, retry_after=None):
         content = json.dumps({"error": message, "code": code}).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(content)))
+        if retry_after is not None:
+            self.send_header("Retry-After", str(retry_after))
         self.send_cors_headers()
         self.end_headers()
         self.wfile.write(content)
@@ -557,14 +976,24 @@ def main():
     parser = argparse.ArgumentParser(description="PouchStream Windows Development Server")
     parser.add_argument("--port", type=int, default=8080, help="Port to listen on (default: 8080)")
     parser.add_argument("--folder", type=str, default=DEFAULT_SHARED_DIR, help="Shared directory path")
+    parser.add_argument("--ffmpeg", type=str, default=None,
+                        help="Path to ffmpeg.exe (defaults to POUCHSTREAM_FFMPEG, PATH, or a known install)")
     args = parser.parse_args()
 
     shared_dir = os.path.abspath(args.folder)
-    create_sample_files(shared_dir)
+    ffmpeg_path = find_ffmpeg(args.ffmpeg)
+    create_sample_files(shared_dir, ffmpeg_path)
+
+    thumbnails = ThumbnailCache(ffmpeg_path)
 
     server = HTTPServer(("0.0.0.0", args.port), PouchRequestHandler)
     server.shared_dir = shared_dir
     server.server_port = args.port
+    server.thumbnails = thumbnails
+    server.started_at = time.time()
+    server.watch_state = {}
+    server.player_settings = {"appearance": "system"}
+    server.kicked_until = {}
 
     print("=" * 60)
     print("  [PouchStream] Windows Development Server Running!")
@@ -572,6 +1001,10 @@ def main():
     print(f"  * Shared Folder:    {shared_dir}")
     print(f"  * Local Portal URL: http://localhost:{args.port}")
     print(f"  * Network URL:      http://127.0.0.1:{args.port}")
+    if ffmpeg_path:
+        print(f"  * Thumbnails:       enabled via {ffmpeg_path}")
+    else:
+        print("  * Thumbnails:       disabled (ffmpeg not found; pass --ffmpeg <path>)")
     print("=" * 60)
     print("Editing index.html / app.js immediately updates upon page reload.")
     print("Press Ctrl+C to stop.\n")

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="?attr/listPreferredItemHeightSmall"
+    android:orientation="horizontal"
+    android:paddingStart="?attr/dialogPreferredPadding"
+    android:paddingEnd="?attr/dialogPreferredPadding">
+
+    <RadioButton
+        android:id="@+id/choice_radio"
+        style="@android:style/Widget.DeviceDefault.CompoundButton.RadioButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:clickable="false"
+        android:drawablePadding="16dp"
+        android:focusable="false"
+        android:gravity="center_vertical|start"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:text="@string/sample_item"
+        android:textAppearance="?attr/textAppearanceBody1"
+        android:textColor="?android:attr/textColorAlertDialogListItem"
+        android:textSize="16sp" />
+</LinearLayout>

@@ -182,7 +182,9 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void updateBatterySummary() {
-        if (tvPrefBatterySummary == null) return;
+        if (tvPrefBatterySummary == null) {
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             boolean ignoring = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
@@ -236,7 +238,9 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void updateThemeSummary() {
-        if (tvPrefThemeSummary == null) return;
+        if (tvPrefThemeSummary == null) {
+            return;
+        }
         String theme = prefs.getString(ThemeHelper.KEY_THEME, ThemeHelper.THEME_SYSTEM);
         tvPrefThemeSummary.setText(ThemeHelper.getThemeLabel(this, theme));
     }
@@ -246,7 +250,11 @@ public class SettingsActivity extends AppCompatActivity {
         String[] labels = {getString(R.string.settings_theme_system_default), getString(R.string.theme_light), getString(R.string.theme_dark)};
         String[] values = {ThemeHelper.THEME_SYSTEM, ThemeHelper.THEME_LIGHT, ThemeHelper.THEME_DARK};
         int checked = 0;
-        for (int i = 0; i < values.length; i++) if (values[i].equals(current)) checked = i;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(current)) {
+                checked = i;
+            }
+        }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_choose_theme))
                 .setSingleChoiceItems(labels, checked, (d, which) -> {
@@ -261,28 +269,42 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void updateAutoStartSummary() {
-        if (tvPrefAutoStartSummary == null) return;
+        if (tvPrefAutoStartSummary == null) {
+            return;
+        }
         boolean enabled = prefs.getBoolean(ServerService.KEY_AUTO_START, true);
         tvPrefAutoStartSummary.setText(getString(enabled ? R.string.settings_autostart_enabled : R.string.settings_autostart_disabled));
-        if (switchAutoStart != null) switchAutoStart.setChecked(enabled);
+        if (switchAutoStart != null) {
+            switchAutoStart.setChecked(enabled);
+        }
     }
 
     private void updateReadOnlySummary() {
-        if (tvPrefReadOnlySummary == null) return;
+        if (tvPrefReadOnlySummary == null) {
+            return;
+        }
         boolean enabled = prefs.getBoolean(ServerService.KEY_READ_ONLY, false);
         tvPrefReadOnlySummary.setText(getString(enabled ? R.string.settings_readonly_enabled : R.string.settings_readonly_disabled));
-        if (switchReadOnly != null) switchReadOnly.setChecked(enabled);
+        if (switchReadOnly != null) {
+            switchReadOnly.setChecked(enabled);
+        }
     }
 
     private void updateKeepAwakeSummary() {
-        if (tvPrefKeepAwakeSummary == null) return;
+        if (tvPrefKeepAwakeSummary == null) {
+            return;
+        }
         boolean enabled = prefs.getBoolean(ServerService.KEY_KEEP_AWAKE, false);
         tvPrefKeepAwakeSummary.setText(getString(enabled ? R.string.settings_keep_awake_enabled : R.string.settings_keep_awake_disabled));
-        if (switchKeepAwake != null) switchKeepAwake.setChecked(enabled);
+        if (switchKeepAwake != null) {
+            switchKeepAwake.setChecked(enabled);
+        }
     }
 
     private void updateAuthSummary() {
-        if (tvPrefAuthSummary == null) return;
+        if (tvPrefAuthSummary == null) {
+            return;
+        }
         boolean enabled = prefs.getBoolean(ServerService.KEY_AUTH_ENABLED, false);
         if (!enabled) {
             tvPrefAuthSummary.setText(getString(R.string.settings_auth_disabled_summary));
@@ -400,7 +422,9 @@ public class SettingsActivity extends AppCompatActivity {
                     long freed = clearDir(getCacheDir()) + clearDir(getExternalCacheDir());
                     // Also clear NanoHTTPD temp files in cache
                     File codeCache = getCodeCacheDir();
-                    if (codeCache != null) clearDir(codeCache);
+                    if (codeCache != null) {
+                        clearDir(codeCache);
+                    }
                     Toast.makeText(this, getString(R.string.toast_cleared, formatBytes(freed), logsCleared), Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(getString(R.string.cancel), null)
@@ -408,22 +432,34 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private long getDirSize(File dir) {
-        if (dir == null || !dir.exists()) return 0;
+        if (dir == null || !dir.exists()) {
+            return 0;
+        }
         long total = 0;
         File[] files = dir.listFiles();
-        if (files == null) return 0;
+        if (files == null) {
+            return 0;
+        }
         for (File f : files) {
-            if (f.isDirectory()) total += getDirSize(f);
-            else total += f.length();
+            if (f.isDirectory()) {
+                total += getDirSize(f);
+            }
+            else {
+                total += f.length();
+            }
         }
         return total;
     }
 
     private long clearDir(File dir) {
-        if (dir == null || !dir.exists()) return 0;
+        if (dir == null || !dir.exists()) {
+            return 0;
+        }
         long freed = 0;
         File[] files = dir.listFiles();
-        if (files == null) return 0;
+        if (files == null) {
+            return 0;
+        }
         for (File f : files) {
             if (f.isDirectory()) {
                 freed += clearDir(f);
@@ -439,8 +475,12 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private String formatBytes(long bytes) {
-        if (bytes < 1024) return bytes + " B";
-        if (bytes < 1024 * 1024) return String.format("%.1f KB", bytes / 1024f);
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        if (bytes < 1024 * 1024) {
+            return String.format("%.1f KB", bytes / 1024f);
+        }
         return String.format("%.1f MB", bytes / (1024f * 1024f));
     }
 
@@ -511,7 +551,9 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void promptRestartServerIfNeeded(String settingName) {
-        if (!ServerService.isRunning()) return;
+        if (!ServerService.isRunning()) {
+            return;
+        }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.dialog_restart_server_title))
                 .setMessage(getString(R.string.dialog_restart_server_message, settingName))
@@ -553,6 +595,7 @@ public class SettingsActivity extends AppCompatActivity {
                             .remove(ServerService.KEY_FOLDER_URI)
                             .remove(ServerService.KEY_FOLDER_NAME)
                             .apply();
+                    MediaLibraryPrefs.setLastFolder(this, "");
                     tvPrefFolderSummary.setText(getString(R.string.no_folder_selected));
                     Toast.makeText(this, getString(R.string.toast_folder_reset), Toast.LENGTH_SHORT).show();
                 })

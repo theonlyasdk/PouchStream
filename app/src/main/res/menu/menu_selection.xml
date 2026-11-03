@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_select_all"
+        android:icon="@drawable/ic_media_select_all"
+        android:title="@string/selection_select_all"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_delete_selected"
+        android:icon="@drawable/ic_media_trash"
+        android:title="@string/selection_delete"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_copy_move"
+        android:icon="@drawable/ic_action_copy"
+        android:title="@string/selection_copy_move"
+        app:showAsAction="ifRoom" />
+</menu>

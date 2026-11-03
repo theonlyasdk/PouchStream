@@ -187,6 +187,15 @@
                     android:layout_height="wrap_content"
                     android:minWidth="160dp"
                     android:text="@string/select_folder" />
+
+                <Button
+                    android:id="@+id/btnMediaPlayer"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minWidth="160dp"
+                    android:text="@string/media_player_button" />
             </LinearLayout>
 
             <!-- Start / Stop Action Button (Center Oriented) -->

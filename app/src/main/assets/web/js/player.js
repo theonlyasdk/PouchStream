@@ -1,12 +1,13 @@
-import { SubtitlesManager } from './modules/subtitles.js';
-import { Metadata } from './modules/metadata.js';
-import { setupHotkeys, setupPlayerOptions } from './modules/playerControls.js';
+import { SubtitlesManager } from './modules/subtitles.js?v=3';
+import { Metadata } from './modules/metadata.js?v=3';
+import { setupHotkeys, setupPlayerOptions } from './modules/playerControls.js?v=3';
 /**
  * PouchStream Custom Video Player Component Module
  */
-import { Api } from './api.js';
-import { State } from './state.js';
-import { UI } from './ui.js';
+import { Api } from './api.js?v=3';
+import { State } from './state.js?v=3';
+import { UI } from './ui.js?v=3';
+import { PlayerSync } from './sync.js?v=3';
 
 export const Player = {
     onCloseCallback: null,
@@ -82,6 +83,73 @@ export const Player = {
         return `${mins}:${String(secs).padStart(2, '0')}`;
     },
 
+    /**
+     * The phone and the portal disagree about this file's position. Loading is
+     * parked until the viewer picks a side; the choice is written through the
+     * server so both players resume from the same spot.
+     */
+    showSyncConflict(path, conflict, onResolved) {
+        document.querySelector('.sync-conflict-modal')?.remove();
+        const name = String(path || '').split('/').pop();
+        const webTime = this.formatTime(Number(conflict.web || 0) / 1000);
+        const phoneTime = this.formatTime(Number(conflict.phone || 0) / 1000);
+
+        const modalEl = document.createElement('div');
+        modalEl.className = 'modal fade sync-conflict-modal';
+        modalEl.id = 'syncConflictModal';
+        modalEl.tabIndex = -1;
+        modalEl.setAttribute('aria-labelledby', 'syncConflictTitle');
+        modalEl.setAttribute('aria-hidden', 'true');
+        modalEl.innerHTML = `
+            <div class="modal-dialog modal-dialog-centered sync-conflict-dialog">
+                <div class="modal-content sync-conflict-card">
+                    <h5 id="syncConflictTitle">Playback progress differs</h5>
+                    <div class="sync-conflict-meta">
+                        <ion-icon name="videocam-outline" class="sync-conflict-meta-icon"></ion-icon>
+                        <div class="sync-conflict-meta-text">
+                            <p class="sync-conflict-filename text-truncate" title="${UI.escapeHtml(name)}">${UI.escapeHtml(name)}</p>
+                            <p class="sync-conflict-desc">Which position should we keep? The web portal and the phone app will both resume from it.</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-info w-100 text-start sync-conflict-choice" data-sync-choice="web">
+                        <ion-icon name="desktop-outline" class="sync-conflict-choice-icon"></ion-icon>
+                        <span class="sync-conflict-choice-label">Use web progress</span>
+                        <span class="sync-conflict-choice-time">${webTime}</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-info w-100 text-start sync-conflict-choice" data-sync-choice="phone">
+                        <ion-icon name="phone-portrait-outline" class="sync-conflict-choice-icon"></ion-icon>
+                        <span class="sync-conflict-choice-label">Use app progress</span>
+                        <span class="sync-conflict-choice-time">${phoneTime}</span>
+                    </button>
+                </div>
+            </div>`;
+        document.body.appendChild(modalEl);
+
+        const BootstrapModal = window.bootstrap && window.bootstrap.Modal;
+        if (!BootstrapModal) {
+            modalEl.remove();
+            onResolved();
+            return;
+        }
+        const modal = BootstrapModal.getOrCreateInstance(modalEl, { backdrop: 'static', keyboard: false });
+
+        modalEl.querySelectorAll('[data-sync-choice]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                modalEl.querySelectorAll('[data-sync-choice]').forEach(b => { b.disabled = true; });
+                await PlayerSync.resolveConflict(path, btn.getAttribute('data-sync-choice'));
+                modal.hide();
+                onResolved();
+            });
+        });
+
+        modalEl.addEventListener('hidden.bs.modal', () => {
+            modal.dispose();
+            modalEl.remove();
+        }, { once: true });
+
+        modal.show();
+    },
+
     init(onClose) {
         this.onCloseCallback = onClose;
         this.videoEl = document.getElementById('videoPlayer');
@@ -92,6 +160,10 @@ export const Player = {
         this.setupSubtitleFileInput();
         setupPlayerOptions(this);
         setupHotkeys(this);
+
+        // Portal mirrors the synced appearance; flush watch state on unload
+        PlayerSync.pullAppearance();
+        window.addEventListener('beforeunload', () => PlayerSync.flushBeacon());
     },
 
     setupEventListeners() {
@@ -255,6 +327,21 @@ export const Player = {
             if (bufferSpinner) bufferSpinner.classList.add('d-none');
         });
 
+        video.addEventListener('error', () => {
+            if (bufferSpinner) bufferSpinner.classList.add('d-none');
+            const err = video.error;
+            let msg = 'An error occurred during video playback.';
+            if (err) {
+                switch (err.code) {
+                    case 1: msg = 'Playback aborted by user.'; break;
+                    case 2: msg = 'Network error while loading video.'; break;
+                    case 3: msg = 'Video decoding failed or format is unsupported.'; break;
+                    case 4: msg = 'Video format or MIME type not supported by browser.'; break;
+                }
+            }
+            UI.showToast('Playback Error', msg, 'danger');
+        });
+
         // Restore saved loop setting
         try {
             const savedLoop = localStorage.getItem('player.video:loop');
@@ -286,13 +373,25 @@ export const Player = {
                 try {
                     positions = JSON.parse(localStorage.getItem('player.video:seek_positions') || '{}');
                 } catch (_) {}
-                // Don't save if near beginning (< 3s) or near end (< 5s left)
-                if (video.currentTime > 3 && video.currentTime < video.duration - 5) {
-                    positions[this.currentPath] = video.currentTime;
-                } else {
-                    delete positions[this.currentPath];
+                const path = this.currentPath;
+                const nearEnd = video.currentTime >= video.duration - 5;
+                if (nearEnd) {
+                    // Fully watched → drop the local resume point and mark it watched server-side
+                    delete positions[path];
+                    localStorage.setItem('player.video:seek_positions', JSON.stringify(positions));
+                    PlayerSync.pushWatchState(path, video.duration, video.duration, false);
+                } else if (video.currentTime > 3) {
+                    positions[path] = video.currentTime;
+                    localStorage.setItem('player.video:seek_positions', JSON.stringify(positions));
+                    // Sync to the phone player through the server (throttled inside PlayerSync)
+                    PlayerSync.pushWatchState(path, video.currentTime, video.duration, false);
+                } else if (path in positions) {
+                    // Just started (< 3s): drop a stale local resume point, but never
+                    // mark the video watched — timeupdate fires fractions of a second
+                    // after play(), long before any real viewing happened.
+                    delete positions[path];
+                    localStorage.setItem('player.video:seek_positions', JSON.stringify(positions));
                 }
-                localStorage.setItem('player.video:seek_positions', JSON.stringify(positions));
             } catch (_) {}
         };
 
@@ -314,6 +413,12 @@ export const Player = {
 
         video.addEventListener('pause', () => {
             saveCurrentSeek();
+            // Hard push so the phone picks up the new resume point immediately
+            PlayerSync.pushWatchState(this.currentPath, video.currentTime, video.duration, true);
+        });
+
+        video.addEventListener('ended', () => {
+            PlayerSync.pushWatchState(this.currentPath, video.duration, video.duration, true);
         });
 
         video.addEventListener('durationchange', () => {
@@ -562,6 +667,28 @@ export const Player = {
         this.currentName = name;
         try { localStorage.setItem('pouchstream:lastOpenedFile', JSON.stringify({ path, name, type: 'video' })); } catch {}
 
+        // Merge the phone's watch progress before loading, so loadedmetadata
+        // restores the freshest position instead of racing the async pull.
+        const loadVideo = () => {
+            if (this.currentPath !== path) return; // user already switched videos
+            if (videoEl) {
+                videoEl.src = `/api/stream?path=${encodeURIComponent(path)}`;
+                videoEl.load();
+                const shouldAutoplay = localStorage.getItem('player.video:autoplay') !== 'false';
+                if (shouldAutoplay) {
+                    videoEl.play().catch(() => {});
+                }
+            }
+        };
+        PlayerSync.pullWatchState().finally(() => {
+            const conflict = PlayerSync.getConflict(path);
+            if (conflict) {
+                this.showSyncConflict(path, conflict, loadVideo);
+            } else {
+                loadVideo();
+            }
+        });
+
         const titleEl = document.getElementById('videoTitle');
         const videoEl = document.getElementById('videoPlayer');
         const dlBtn = document.getElementById('btnVideoDownload');
@@ -591,15 +718,6 @@ export const Player = {
             }
         }).catch(() => {});
 
-        if (videoEl) {
-            videoEl.src = `/api/stream?path=${encodeURIComponent(path)}`;
-            videoEl.load();
-            const shouldAutoplay = localStorage.getItem('player.video:autoplay') !== 'false';
-            if (shouldAutoplay) {
-                videoEl.play().catch(() => {});
-            }
-        }
-
         this.loadSubtitlesForVideo(path, name).catch(err => console.warn('Could not auto-load subtitles:', err));
         this.setupAudioTracks();
 
@@ -628,6 +746,24 @@ export const Player = {
     },
 
     stop() {
+        // Exit native fullscreen if active
+        try {
+            if (document.fullscreenElement || document.webkitFullscreenElement) {
+                const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+                if (exit) {
+                    const p = exit.call(document);
+                    if (p && p.catch) p.catch(() => {});
+                }
+            }
+        } catch (_) {}
+
+        // Force-push the final watch position before dropping references
+        try {
+            const videoEl = document.getElementById('videoPlayer');
+            if (this.currentPath && videoEl && !isNaN(videoEl.currentTime)) {
+                PlayerSync.pushWatchState(this.currentPath, videoEl.currentTime, videoEl.duration, true);
+            }
+        } catch (_) {}
         try {
             const raw = localStorage.getItem('pouchstream:lastOpenedFile');
             if (raw) {
@@ -667,4 +803,7 @@ export const Player = {
         if (toolbar) toolbar.classList.remove('d-none');
     }
 };
+
+SubtitlesManager.setPlayer(Player);
+
 

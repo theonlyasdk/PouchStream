@@ -2,9 +2,9 @@
  * File & Folder Upload Handler
  * Supports directory hierarchy traversal, drag-and-drop, and chunked multipart uploads.
  */
-import { Api } from '../api.js';
-import { State } from '../state.js';
-import { UI } from '../ui.js';
+import { Api } from '../api.js?v=3';
+import { State } from '../state.js?v=3';
+import { UI } from '../ui.js?v=3';
 
 export async function getFileFromEntry(fileEntry) {
     return new Promise((resolve, reject) => {

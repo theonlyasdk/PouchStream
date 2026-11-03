@@ -45,6 +45,11 @@ python tools/dev_server.py --port 8080 --folder testdata/dev_sample_data
 .\tools\run_dev_server.bat
 ```
 - Web Portal: `http://localhost:8080`
+- Video thumbnails: the dev server renders `/api/thumbnail` with ffmpeg (auto-detected from
+  `PATH`, `POUCHSTREAM_FFMPEG`, or `--ffmpeg <path>`) and caches JPEGs in `build/dev_thumbs`.
+  When ffmpeg is missing the endpoint returns 404 and the UI keeps its icon fallback.
+- Sample clips are generated with ffmpeg on first run, so the Videos tab has thumbnails
+  without touching the phone.
 
 ### 5. Install to Connected Android Device via ADB
 ```powershell

@@ -1,9 +1,9 @@
-import { AudioVisualizer } from './modules/visualizer.js';
+import { AudioVisualizer } from './modules/visualizer.js?v=3';
 /**
  * PouchStream Dedicated Audio Player Module
  */
-import { State } from './state.js';
-import { UI } from './ui.js';
+import { State } from './state.js?v=3';
+import { UI } from './ui.js?v=3';
 
 export const AudioPlayer = {
     audio: null,
@@ -500,7 +500,7 @@ export const AudioPlayer = {
     initVisualizerControls() { AudioVisualizer.initVisualizerControls(); },
     applyAnalyserSmoothing() { AudioVisualizer.applyAnalyserSmoothing(); },
     openVisualizer() { AudioVisualizer.openVisualizer(); },
-    closeVisualizer() { AudioVisualizer.closeVisualizer(); },
+    closeVisualizer(immediate = false) { AudioVisualizer.closeVisualizer(immediate); },
     resizeVisualizerCanvas() { AudioVisualizer.resizeVisualizerCanvas(); },
     ensureVisualizerAudioContext() { AudioVisualizer.ensureVisualizerAudioContext(); },
     getBarColor(idx, total) { return AudioVisualizer.getBarColor(idx, total); },
@@ -508,3 +508,6 @@ export const AudioPlayer = {
     drawFakeWaveform(ctx, w, h) { AudioVisualizer.drawFakeWaveform(ctx, w, h); },
     stopVisualizer() { AudioVisualizer.stopVisualizer(); }
 };
+
+AudioVisualizer.setPlayer(AudioPlayer);
+

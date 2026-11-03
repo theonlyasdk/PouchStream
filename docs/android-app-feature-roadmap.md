@@ -73,7 +73,9 @@ Effort key: `S` = <1 day, `M` = 2–4 days, `L` = 1+ week.
   - In-memory ring buffer in `PouchServer` (last N requests: IP, method, path, bytes, duration,
     user-agent). Expose via `/api/stats` (for web UI) and a new `ClientsActivity`/bottom-sheet
     in Android: client IP, hostname guess, current file, transfer rate KB/s, total served.
-  - "Disconnect client" is out of scope for HTTP (stateless) — instead offer "Block IP for session"
+  - "Disconnect client" is implemented as a temporary kick: the IP is refused with 403 for a
+    short cooldown (`ServerStatsManager.kickIp`), active streams abort on their next read, and
+    the client may reconnect afterwards. For a persistent ban, offer "Block IP for session"
     (`Set<String> blockedIps` checked in `serve()`).
   - Notification: `Serving 2 clients • 8.4 MB/s` updated every 2s (throttled to avoid spam).
 - **Value:** diagnostics + "is anyone leeching my hotspot?" peace of mind.

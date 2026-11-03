@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <!-- Standard collapsible search action view. -->
+    <item
+        android:id="@+id/action_search"
+        android:icon="@drawable/ic_media_search"
+        android:title="@string/media_library_search"
+        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:showAsAction="ifRoom|collapseActionView" />
+
+    <!-- Overflow opens the shared action sheet (see ActionSheet). -->
+    <item
+        android:id="@+id/action_overflow"
+        android:icon="@drawable/ic_media_more_vert"
+        android:title="@string/menu_more_options"
+        app:showAsAction="ifRoom" />
+</menu>

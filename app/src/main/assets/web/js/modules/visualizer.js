@@ -246,13 +246,15 @@ export const AudioVisualizer = {
         const toolbar = document.getElementById('portalToolbar');
         if (!view) return;
 
-        if (this.player.closeVisTimeout) {
+        if (this.player && this.player.closeVisTimeout) {
             clearTimeout(this.player.closeVisTimeout);
             this.player.closeVisTimeout = null;
         }
 
-        this.player.isVisualizerOpen = false;
-        this.player.stopVisualizer();
+        if (this.player) {
+            this.player.isVisualizerOpen = false;
+            this.player.stopVisualizer();
+        }
 
         if (immediate) {
             view.classList.remove('show', 'closing');
@@ -266,13 +268,14 @@ export const AudioVisualizer = {
         view.classList.remove('show');
         view.classList.add('closing');
 
-        this.player.closeVisTimeout = setTimeout(() => {
+        const timeout = setTimeout(() => {
             view.classList.remove('closing');
             view.classList.add('d-none');
             if (workspace) workspace.classList.remove('d-none');
             if (toolbar) toolbar.classList.remove('d-none');
-            this.player.closeVisTimeout = null;
+            if (this.player) this.player.closeVisTimeout = null;
         }, 200);
+        if (this.player) this.player.closeVisTimeout = timeout;
     },
 
     resizeVisualizerCanvas() {
