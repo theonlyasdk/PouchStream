@@ -33,10 +33,69 @@ VIDEO_EXTS = {
     "mpg", "mpeg", "ts", "m2ts", "3gp", "3g2", "vob", "ogv", "divx",
 }
 # ffmpeg is not required to preview the UI, but thumbnails need it.
+# %VARS% are expanded at lookup time; Windows paths are case-insensitive.
 FFMPEG_CANDIDATES = [
-    r"C:\Program Files\File Converter\ffmpeg.exe",
     r"C:\ffmpeg\bin\ffmpeg.exe",
+    r"C:\ffmpeg\ffmpeg.exe",
+    r"C:\ffmpeg\ffmpeg-win64\bin\ffmpeg.exe",
+    r"C:\ffmpeg\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe",
+    r"C:\ffmpeg-shared\bin\ffmpeg.exe",
+    r"C:\ffmpeg-gpl\bin\ffmpeg.exe",
+    r"C:\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe",
+    r"C:\ffmpeg-master-latest-win64-gpl-shared\bin\ffmpeg.exe",
+    r"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
+    r"C:\Program Files\ffmpeg\ffmpeg.exe",
+    r"C:\Program Files (x86)\ffmpeg\bin\ffmpeg.exe",
+    r"C:\Program Files (x86)\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe",
+    r"C:\Program Files\File Converter\ffmpeg.exe",
+    r"C:\Program Files (x86)\File Converter\ffmpeg.exe",
+    r"C:\Program Files\Gyan\ffmpeg\bin\ffmpeg.exe",
+    r"C:\Program Files (x86)\Gyan\ffmpeg\bin\ffmpeg.exe",
+    r"C:\Program Files\Gyan\FreeCodecPack\bin\ffmpeg.exe",
+    r"C:\Program Files (x86)\Gyan\FreeCodecPack\bin\ffmpeg.exe",
+    r"C:\Program Files\K-Lite Codec Pack\ffmpeg\bin\ffmpeg.exe",
+    r"C:\Program Files\K-Lite Codec Pack\Tools\ffmpeg.exe",
+    r"C:\Program Files (x86)\K-Lite Codec Pack\Tools\ffmpeg.exe",
     r"C:\ProgramData\chocolatey\bin\ffmpeg.exe",
+    r"C:\ProgramData\ffmpeg\bin\ffmpeg.exe",
+    r"C:\ProgramData\ffmpeg\ffmpeg.exe",
+    r"C:\tools\ffmpeg\bin\ffmpeg.exe",
+    r"C:\tools\ffmpeg\ffmpeg.exe",
+    r"C:\tools\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe",
+    r"%LOCALAPPDATA%\Microsoft\WinGet\Links\ffmpeg.exe",
+    r"%LOCALAPPDATA%\Programs\ffmpeg\bin\ffmpeg.exe",
+    r"%LOCALAPPDATA%\Programs\ffmpeg\ffmpeg.exe",
+    r"%LOCALAPPDATA%\ffmpeg\bin\ffmpeg.exe",
+    r"%LOCALAPPDATA%\ffmpeg\ffmpeg.exe",
+    r"%LOCALAPPDATA%\Gyan\ffmpeg\bin\ffmpeg.exe",
+    r"%LOCALAPPDATA%\Programs\Gyan\FreeCodecPack\bin\ffmpeg.exe",
+    r"%APPDATA%\ffmpeg\bin\ffmpeg.exe",
+    r"%APPDATA%\ffmpeg\ffmpeg.exe",
+    r"%USERPROFILE%\ffmpeg\bin\ffmpeg.exe",
+    r"%USERPROFILE%\ffmpeg\ffmpeg.exe",
+    r"%USERPROFILE%\scoop\shims\ffmpeg.exe",
+    r"%USERPROFILE%\scoop\apps\ffmpeg\current\bin\ffmpeg.exe",
+    r"%USERPROFILE%\scoop\apps\ffmpeg\current\ffmpeg.exe",
+    r"%USERPROFILE%\Downloads\ffmpeg\bin\ffmpeg.exe",
+    r"%USERPROFILE%\bin\ffmpeg.exe",
+    r"C:\msys64\mingw64\bin\ffmpeg.exe",
+    r"C:\msys64\usr\bin\ffmpeg.exe",
+    r"C:\msys64\bin\ffmpeg.exe",
+    r"C:\msys2\mingw64\bin\ffmpeg.exe",
+    r"C:\MinGW\bin\ffmpeg.exe",
+    r"C:\mingw64\bin\ffmpeg.exe",
+    r"C:\cygwin\bin\ffmpeg.exe",
+    r"C:\cygwin64\bin\ffmpeg.exe",
+    r"C:\bin\ffmpeg.exe",
+    r"C:\apps\ffmpeg\bin\ffmpeg.exe",
+    r"C:\PortableApps\ffmpeg\bin\ffmpeg.exe",
+    r"C:\Users\Public\ffmpeg\bin\ffmpeg.exe",
+    r"D:\ffmpeg\bin\ffmpeg.exe",
+    r"D:\ffmpeg\ffmpeg.exe",
+    r"D:\Program Files\ffmpeg\bin\ffmpeg.exe",
+    r"D:\Program Files\ffmpeg-master-latest-win64-gpl\bin\ffmpeg.exe",
+    r"E:\ffmpeg\bin\ffmpeg.exe",
+    r"E:\Program Files\ffmpeg\bin\ffmpeg.exe",
 ]
 
 # Ensure common media/web types are registered
@@ -52,13 +111,14 @@ mimetypes.add_type("font/ttf", ".ttf")
 
 
 def find_ffmpeg(explicit=None):
-    """Locate ffmpeg: --ffmpeg flag, POUCHSTREAM_FFMPEG env var, PATH, then known installs."""
+    """Locate ffmpeg: --ffmpeg flag, POUCHSTREAM_FFMPEG env var, PATH, then common installs."""
     for candidate in (explicit, os.environ.get("POUCHSTREAM_FFMPEG"), shutil.which("ffmpeg")):
         if candidate and os.path.isfile(candidate):
             return os.path.abspath(candidate)
     for candidate in FFMPEG_CANDIDATES:
-        if os.path.isfile(candidate):
-            return candidate
+        path = os.path.expandvars(candidate)
+        if os.path.isfile(path):
+            return path
     return None
 
 
@@ -977,7 +1037,7 @@ def main():
     parser.add_argument("--port", type=int, default=8080, help="Port to listen on (default: 8080)")
     parser.add_argument("--folder", type=str, default=DEFAULT_SHARED_DIR, help="Shared directory path")
     parser.add_argument("--ffmpeg", type=str, default=None,
-                        help="Path to ffmpeg.exe (defaults to POUCHSTREAM_FFMPEG, PATH, or a known install)")
+                        help="Path to ffmpeg.exe (defaults to POUCHSTREAM_FFMPEG, PATH, or ~50 common install locations)")
     args = parser.parse_args()
 
     shared_dir = os.path.abspath(args.folder)
