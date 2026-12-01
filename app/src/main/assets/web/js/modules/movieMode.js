@@ -27,6 +27,50 @@ let library = null;
 let loadToken = 0;
 let previousFocus = null;
 let pendingPlayerReturn = false;
+const supportsScrollTimeline = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('animation-timeline', 'scroll()');
+let scrollFadeObservers = [];
+
+function clearHorizontalScrollFades() {
+    scrollFadeObservers.forEach(observer => observer.disconnect());
+    scrollFadeObservers = [];
+}
+
+function observeHorizontalScroller(scroller) {
+    const items = [...scroller.children].filter(el => !el.classList.contains('mm-nav-indicator'));
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (!first || !last) return;
+
+    const observer = new IntersectionObserver(entries => {
+        for (const { target, intersectionRatio } of entries) {
+            if (target === first) scroller.classList.toggle('more-start', intersectionRatio < 1);
+            if (target === last) scroller.classList.toggle('more-end', intersectionRatio < 1);
+        }
+    }, { root: scroller, threshold: 1, rootMargin: '1px' });
+
+    observer.observe(first);
+    if (last !== first) observer.observe(last);
+    scrollFadeObservers.push(observer);
+}
+
+function renderLucideIcons(scope = rootEl()) {
+    if (!scope || typeof window.lucide?.createIcons !== 'function') return;
+    window.lucide.createIcons({
+        root: scope,
+        attrs: {
+            'aria-hidden': 'true',
+            'stroke-width': '2'
+        }
+    });
+}
+
+function syncHorizontalScrollFades() {
+    if (supportsScrollTimeline) return;
+    clearHorizontalScrollFades();
+    const root = rootEl();
+    if (!root) return;
+    root.querySelectorAll('.mm-nav, .mm-row, .mm-folders').forEach(observeHorizontalScroller);
+}
 
 function rootEl() {
     return document.getElementById('contentMovieModeView');
@@ -77,6 +121,8 @@ function toggleSortMenu(button) {
         if (bounds && menu.getBoundingClientRect().bottom > bounds.bottom - 12) {
             menu.classList.add('opens-up');
         }
+        const initialFocus = menu.querySelector('.mm-sort-option.is-selected') || menu.querySelector('[data-mm-sort-field]');
+        initialFocus?.focus({ preventScroll: true });
     }
 }
 
@@ -103,7 +149,12 @@ function updateHeaderState() {
     buttons.forEach(button => {
         const isActive = button.getAttribute('data-mm-tab') === viewState.tab;
         button.classList.toggle('is-active', isActive);
-        if (isActive) activeButton = button;
+        if (isActive) {
+            button.setAttribute('aria-current', 'page');
+            activeButton = button;
+        } else {
+            button.removeAttribute('aria-current');
+        }
     });
 
     const indicator = document.querySelector('.mm-nav-indicator');
@@ -133,11 +184,12 @@ function showError(error) {
     updateScrollEffects();
     content.innerHTML = `
         <div class="mm-state mm-state-empty">
-            <ion-icon name="information-circle" class="mm-state-icon" aria-hidden="true"></ion-icon>
+            <i data-lucide="alert-circle" class="mm-state-icon" aria-hidden="true"></i>
             <h2>Could not load this folder</h2>
             <p>${escapeText(error?.message || 'The library could not be read.')}</p>
             <button type="button" class="mm-btn mm-btn-secondary" data-mm-retry>Try again</button>
         </div>`;
+    renderLucideIcons(content);
 }
 
 function escapeText(value) {
@@ -175,8 +227,10 @@ function render(options = {}) {
     updateHeaderState();
     syncSearchInput();
     renderMovieModeContent(content, library, viewState);
+    renderLucideIcons(content);
     content.scrollTop = 0;
     updateScrollEffects();
+    syncHorizontalScrollFades();
     if (options.focusContent) content.focus({ preventScroll: true });
 }
 
@@ -349,10 +403,29 @@ function handleSearchInput(event) {
 }
 
 function handleKeydown(event) {
-    if (!active || event.key !== 'Escape') return;
+    if (!active) return;
+    if (document.querySelector('.modal.show')) return;
+
     const openSort = document.querySelector('[data-mm-sort-menu]:not(.d-none)');
+    if (openSort && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        const items = [...openSort.querySelectorAll('[data-mm-sort-field], [data-mm-sort-clear], [data-mm-sort-apply]')];
+        if (items.length) {
+            event.preventDefault();
+            const currentIdx = items.indexOf(document.activeElement);
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            const nextIdx = currentIdx === -1
+                ? (step > 0 ? 0 : items.length - 1)
+                : (currentIdx + step + items.length) % items.length;
+            items[nextIdx].focus();
+        }
+        return;
+    }
+
+    if (event.key !== 'Escape') return;
     if (openSort) {
+        const toggleBtn = openSort.closest('[data-mm-sort]')?.querySelector('[data-mm-sort-toggle]');
         closeSortMenus();
+        toggleBtn?.focus({ preventScroll: true });
         event.preventDefault();
         return;
     }
@@ -423,6 +496,8 @@ export async function openMovieModeView(options = {}) {
     root.classList.remove('d-none');
     root.setAttribute('aria-hidden', 'false');
     document.body.classList.add('movie-mode-active');
+    renderLucideIcons(root);
+    syncHorizontalScrollFades();
 
     const workspaceView = document.getElementById('workspaceView');
     const toolbar = document.getElementById('portalToolbar');
@@ -439,6 +514,7 @@ export function closeMovieModeView(options = {}) {
     active = false;
     pendingPlayerReturn = false;
     loadToken++;
+    clearHorizontalScrollFades();
     if (root) {
         root.classList.add('d-none');
         root.setAttribute('aria-hidden', 'true');

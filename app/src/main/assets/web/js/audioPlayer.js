@@ -72,8 +72,18 @@ export const AudioPlayer = {
                 if (document.querySelector('.modal.show')) {
                     return;
                 }
-                const videoView = document.getElementById('contentVideoView');
-                if (videoView && !videoView.classList.contains('d-none')) {
+                const blockingViewIds = [
+                    'contentVideoView',
+                    'contentImageView',
+                    'contentPdfView',
+                    'contentEditorView',
+                    'contentMovieModeView'
+                ];
+                const isOtherViewerOpen = blockingViewIds.some((id) => {
+                    const el = document.getElementById(id);
+                    return el && !el.classList.contains('d-none');
+                });
+                if (isOtherViewerOpen) {
                     return;
                 }
                 if (this.audio && this.currentPath) {
@@ -107,13 +117,22 @@ export const AudioPlayer = {
         if (btnClose) {
             btnClose.addEventListener('click', () => this.stop());
         }
-        // Click on icon / track info toggles visualizer (opens or dismisses)
-        if (iconBox) {
-            iconBox.addEventListener('click', () => this.toggleVisualizer());
-        }
-        if (trackInfoClickable) {
-            trackInfoClickable.addEventListener('click', () => this.toggleVisualizer());
-        }
+        // Click or keyboard activate on icon / track info toggles visualizer (opens or dismisses)
+        const bindVisualizerToggle = (el) => {
+            if (!el) return;
+            el.setAttribute('role', 'button');
+            el.setAttribute('tabindex', '0');
+            el.setAttribute('aria-label', 'Toggle audio visualizer');
+            el.addEventListener('click', () => this.toggleVisualizer());
+            el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    this.toggleVisualizer();
+                }
+            });
+        };
+        bindVisualizerToggle(iconBox);
+        bindVisualizerToggle(trackInfoClickable);
         // Visualizer controls & Options menu
         AudioVisualizer.setPlayer(this);
         this.initVisualizerControls();
@@ -137,6 +156,34 @@ export const AudioPlayer = {
         }
 
         if (progressContainer) {
+            progressContainer.setAttribute('role', 'slider');
+            progressContainer.setAttribute('tabindex', '0');
+            progressContainer.setAttribute('aria-label', 'Seek audio');
+            progressContainer.setAttribute('aria-valuemin', '0');
+            progressContainer.setAttribute('aria-valuemax', '100');
+            progressContainer.setAttribute('aria-valuenow', '0');
+
+            progressContainer.addEventListener('keydown', (e) => {
+                if (!this.audio || !this.audio.duration) return;
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    this.seekDelta(-5);
+                    this.updateProgress();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    this.seekDelta(5);
+                    this.updateProgress();
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    this.audio.currentTime = 0;
+                    this.updateProgress();
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    this.audio.currentTime = this.audio.duration;
+                    this.updateProgress();
+                }
+            });
+
             const getClientX = (e) => {
                 if (e.touches && e.touches.length > 0) return e.touches[0].clientX;
                 if (e.changedTouches && e.changedTouches.length > 0) return e.changedTouches[0].clientX;
@@ -207,7 +254,12 @@ export const AudioPlayer = {
 
         this.audio.addEventListener('error', (e) => {
             console.error('Audio playback error:', e);
-            UI.showToast('Audio Error', 'Failed to play audio stream', 'danger');
+            const code = this.audio.error?.code;
+            let msg = 'Failed to play audio stream';
+            if (code === 2) msg = 'Network error while loading audio';
+            else if (code === 3) msg = 'Audio decoding failed or format unsupported';
+            else if (code === 4) msg = 'Audio format or MIME type not supported';
+            UI.showToast('Audio Error', msg, 'danger');
             this.updatePlayState(false);
         });
     },
@@ -360,7 +412,7 @@ export const AudioPlayer = {
                 icon.style.color = '#a855f7';
                 icon.name = 'repeat';
             }
-            UI.showToast('Loop Mode', 'Repeat playlist: On', 'primary');
+            UI.showToast('Loop Mode', 'Repeat: All', 'primary');
         } else if (this.loopMode === 'all') {
             this.loopMode = 'one';
             if (btn) btn.title = 'Repeat: Current Track';
@@ -368,7 +420,7 @@ export const AudioPlayer = {
                 icon.style.color = '#10b981';
                 icon.name = 'repeat-outline';
             }
-            UI.showToast('Loop Mode', 'Repeat current track: On', 'primary');
+            UI.showToast('Loop Mode', 'Repeat: Current Track', 'primary');
         } else {
             this.loopMode = 'off';
             if (btn) btn.title = 'Repeat: Off';
@@ -460,6 +512,11 @@ export const AudioPlayer = {
 
         if (playedBar) playedBar.style.width = `${pct}%`;
         if (thumb) thumb.style.left = `${pct}%`;
+        const progressContainer = document.getElementById('audioProgressContainer');
+        if (progressContainer) {
+            progressContainer.setAttribute('aria-valuenow', String(Math.round(pct)));
+            progressContainer.setAttribute('aria-valuetext', `${this.formatTime(cur)} of ${this.formatTime(dur)}`);
+        }
         if (curLabel) curLabel.textContent = this.formatTime(cur);
         if (durLabel) durLabel.textContent = this.formatTime(dur);
         if (visPlayed) visPlayed.style.width = `${pct}%`;

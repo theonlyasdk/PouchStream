@@ -3,6 +3,7 @@
  */
 export const AudioVisualizer = {
     player: null,
+    previousFocus: null,
     setPlayer(p) { this.player = p; },
     initVisualizerControls() {
         const btnCloseVis = document.getElementById('btnCloseAudioVisualizer');
@@ -11,6 +12,7 @@ export const AudioVisualizer = {
         // Close visualizer on Esc
         window.addEventListener('keydown', (e) => {
             if (this.player.isVisualizerOpen && e.key === 'Escape') {
+                e.preventDefault();
                 this.player.closeVisualizer();
             }
         });
@@ -211,6 +213,10 @@ export const AudioVisualizer = {
         const toolbar = document.getElementById('portalToolbar');
         if (!view) return;
 
+        if (!this.player.isVisualizerOpen) {
+            this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }
+
         if (this.player.closeVisTimeout) {
             clearTimeout(this.player.closeVisTimeout);
             this.player.closeVisTimeout = null;
@@ -238,6 +244,9 @@ export const AudioVisualizer = {
         requestAnimationFrame(() => this.player.resizeVisualizerCanvas());
         setTimeout(() => this.player.resizeVisualizerCanvas(), 50);
         setTimeout(() => this.player.resizeVisualizerCanvas(), 320);
+
+        const btnCloseVis = document.getElementById('btnCloseAudioVisualizer');
+        if (btnCloseVis) btnCloseVis.focus({ preventScroll: true });
     },
 
     closeVisualizer(immediate = false) {
@@ -245,6 +254,13 @@ export const AudioVisualizer = {
         const workspace = document.getElementById('workspaceView');
         const toolbar = document.getElementById('portalToolbar');
         if (!view) return;
+
+        const restorePreviousFocus = () => {
+            if (this.previousFocus && document.contains(this.previousFocus)) {
+                try { this.previousFocus.focus({ preventScroll: true }); } catch (_) {}
+            }
+            this.previousFocus = null;
+        };
 
         if (this.player && this.player.closeVisTimeout) {
             clearTimeout(this.player.closeVisTimeout);
@@ -261,6 +277,7 @@ export const AudioVisualizer = {
             view.classList.add('d-none');
             if (workspace) workspace.classList.remove('d-none');
             if (toolbar) toolbar.classList.remove('d-none');
+            restorePreviousFocus();
             return;
         }
 
@@ -274,6 +291,7 @@ export const AudioVisualizer = {
             if (workspace) workspace.classList.remove('d-none');
             if (toolbar) toolbar.classList.remove('d-none');
             if (this.player) this.player.closeVisTimeout = null;
+            restorePreviousFocus();
         }, 200);
         if (this.player) this.player.closeVisTimeout = timeout;
     },

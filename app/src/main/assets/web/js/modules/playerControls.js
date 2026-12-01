@@ -5,6 +5,127 @@
 import { State } from '../state.js?v=3';
 import { UI } from '../ui.js?v=3';
 
+function setupBottomSheetSwipe(sheet) {
+    const header = sheet?.querySelector('.sheet-header');
+    if (!header || header.dataset.swipeBound === 'true') return;
+    header.dataset.swipeBound = 'true';
+
+    let pointerId = null;
+    let startY = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocityY = 0;
+    let deltaY = 0;
+    let closeTimer = null;
+
+    const resetSheet = () => {
+        clearTimeout(closeTimer);
+        closeTimer = null;
+        pointerId = null;
+        deltaY = 0;
+        velocityY = 0;
+        sheet.classList.remove('is-dragging');
+        sheet.style.transform = '';
+    };
+
+    header.addEventListener('pointerdown', (event) => {
+        if (!sheet.open || event.button !== 0) return;
+        if (event.target.closest('button, a, input, select, textarea')) return;
+
+        clearTimeout(closeTimer);
+        pointerId = event.pointerId;
+        startY = event.clientY;
+        lastY = startY;
+        lastTime = performance.now();
+        velocityY = 0;
+        deltaY = 0;
+
+        sheet.classList.add('is-dragging');
+        try { header.setPointerCapture(pointerId); } catch (_) {}
+    });
+
+    header.addEventListener('pointermove', (event) => {
+        if (pointerId !== event.pointerId) return;
+        const now = performance.now();
+        const dt = Math.max(1, now - lastTime);
+        velocityY = (event.clientY - lastY) / dt;
+        lastY = event.clientY;
+        lastTime = now;
+
+        const rawDelta = event.clientY - startY;
+        deltaY = rawDelta < 0 ? rawDelta * 0.15 : rawDelta;
+        sheet.style.transform = `translateY(${deltaY}px)`;
+    });
+
+    const finishDrag = (event) => {
+        if (pointerId !== event.pointerId) return;
+        try { header.releasePointerCapture(pointerId); } catch (_) {}
+        pointerId = null;
+        sheet.classList.remove('is-dragging');
+
+        const threshold = Math.min(120, sheet.offsetHeight * 0.35);
+        if (deltaY > threshold || velocityY > 0.45) {
+            const onEnd = () => {
+                sheet.removeEventListener('transitionend', onEnd);
+                clearTimeout(closeTimer);
+                sheet.style.transform = '';
+                if (sheet.open) sheet.close();
+            };
+            sheet.addEventListener('transitionend', onEnd, { once: true });
+            sheet.style.transform = `translateY(${Math.max(sheet.offsetHeight, 200)}px)`;
+            closeTimer = setTimeout(onEnd, 260);
+        } else {
+            sheet.style.transform = '';
+        }
+        deltaY = 0;
+        velocityY = 0;
+    };
+
+    header.addEventListener('pointerup', finishDrag);
+    header.addEventListener('pointercancel', finishDrag);
+    sheet.addEventListener('close', resetSheet);
+}
+
+export function setupCompactVideoOptions() {
+    const trigger = document.getElementById('btnVideoOptions');
+    const sheet = document.getElementById('videoOptionsSheet');
+    const list = document.getElementById('videoOptionsList');
+    const compact = window.matchMedia('(max-width: 767px)');
+    const options = Array.from(document.querySelectorAll('[data-video-option]'), (node) => {
+        const originalPosition = document.createComment('Video option position');
+        node.before(originalPosition);
+        return { node, originalPosition };
+    });
+    const hideDropdowns = () => {
+        list.querySelectorAll('[data-bs-toggle="dropdown"].show').forEach((button) => {
+            window.bootstrap.Dropdown.getInstance(button)?.hide();
+        });
+    };
+    const updateLayout = () => {
+        trigger.classList.toggle('d-none', !compact.matches);
+        hideDropdowns();
+        if (!compact.matches) sheet.close();
+        for (const { node, originalPosition } of options) {
+            if (compact.matches) list.append(node);
+            else originalPosition.after(node);
+        }
+    };
+    trigger.addEventListener('click', () => sheet.showModal());
+    sheet.addEventListener('close', hideDropdowns);
+    sheet.addEventListener('keydown', (event) => event.stopPropagation());
+    sheet.addEventListener('click', (event) => {
+        if (event.target === sheet) sheet.close();
+    });
+    list.addEventListener('click', (event) => {
+        if (event.target.closest('#btnVideoInfo, #btnVideoPiP, #btnVideoDownload, #btnVideoCopyLink, #btnVideoSnapshot')) {
+            sheet.close();
+        }
+    }, true);
+    compact.addEventListener('change', updateLayout);
+    updateLayout();
+    document.querySelectorAll('.portal-bottom-sheet').forEach(setupBottomSheetSwipe);
+}
+
 export function setupHotkeys(player) {
     window.addEventListener('keydown', (e) => {
         const videoView = document.getElementById('contentVideoView');
@@ -131,22 +252,30 @@ export function setupPlayerOptions(player) {
     const btnSnapshot = document.getElementById('btnVideoSnapshot');
     if (btnSnapshot) {
         btnSnapshot.addEventListener('click', () => {
-            if (!video.videoWidth || !video.videoHeight) return;
-            const canvas = document.createElement('canvas');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            if (!video.videoWidth || !video.videoHeight) {
+                UI.showToast('Snapshot', 'Video frame not ready yet', 'warning');
+                return;
+            }
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-            const currentSec = Math.floor(video.currentTime || 0);
-            const baseName = (player.currentName || 'frame').replace(/\.[^/.]+$/, '');
-            const fileName = `${baseName}_frame_${currentSec}s.png`;
+                const currentSec = Math.floor(video.currentTime || 0);
+                const baseName = (player.currentName || 'frame').replace(/\.[^/.]+$/, '');
+                const fileName = `${baseName}_frame_${currentSec}s.png`;
 
-            const link = document.createElement('a');
-            link.download = fileName;
-            link.href = canvas.toDataURL('image/png');
-            link.click();
-            player.flashIndicator('camera');
+                const link = document.createElement('a');
+                link.download = fileName;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                player.flashIndicator('camera');
+                UI.showToast('Snapshot Saved', fileName, 'success');
+            } catch (err) {
+                UI.showToast('Snapshot Error', err?.message || 'Unable to capture frame', 'danger');
+            }
         });
     }
 
@@ -154,15 +283,45 @@ export function setupPlayerOptions(player) {
     const btnCopyLink = document.getElementById('btnVideoCopyLink');
     const iconCopyLink = document.getElementById('iconVideoCopyLink');
     if (btnCopyLink) {
+        const markCopied = () => {
+            if (iconCopyLink) {
+                iconCopyLink.setAttribute('name', 'checkmark-outline');
+                setTimeout(() => iconCopyLink.setAttribute('name', 'link'), 1500);
+            }
+            player.flashIndicator('link');
+            UI.showToast('Copied', 'Stream link copied to clipboard', 'success');
+        };
+        const fallbackCopy = (text) => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            ta.remove();
+            if (!ok) throw new Error('Copy command failed');
+        };
         btnCopyLink.addEventListener('click', () => {
             const streamUrl = `${window.location.origin}/api/stream?path=${encodeURIComponent(player.currentPath || '')}`;
-            navigator.clipboard.writeText(streamUrl).then(() => {
-                if (iconCopyLink) {
-                    iconCopyLink.setAttribute('name', 'checkmark-outline');
-                    setTimeout(() => iconCopyLink.setAttribute('name', 'link'), 1500);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(streamUrl).then(markCopied).catch(() => {
+                    try {
+                        fallbackCopy(streamUrl);
+                        markCopied();
+                    } catch (_) {
+                        UI.showToast('Copy Failed', 'Clipboard unavailable on this origin', 'danger');
+                    }
+                });
+            } else {
+                try {
+                    fallbackCopy(streamUrl);
+                    markCopied();
+                } catch (_) {
+                    UI.showToast('Copy Failed', 'Clipboard unavailable on this origin', 'danger');
                 }
-                player.flashIndicator('link');
-            }).catch(() => {});
+            }
         });
     }
 

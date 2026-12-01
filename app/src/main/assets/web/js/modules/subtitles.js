@@ -300,6 +300,7 @@ export const SubtitlesManager = {
             } catch (err) {
                 console.warn('Failed to load subtitle file:', err);
                 this.player.currentSubTrackId = 'off';
+                UI.showToast('Subtitles Error', 'Failed to load subtitle file', 'danger');
             }
         } else if (trackId.startsWith('embedded:')) {
             const idx = parseInt(trackId.replace('embedded:', ''), 10);
@@ -364,6 +365,9 @@ export const SubtitlesManager = {
                 this.player.availableSubtitles.push(subItem);
                 this.selectSubtitleTrack(customId);
                 UI.showToast('Subtitles Loaded', `Loaded "${file.name}"`, 'success');
+            };
+            reader.onerror = () => {
+                UI.showToast('Subtitles Error', `Failed to read "${file.name}"`, 'danger');
             };
             reader.readAsText(file);
             fileInput.value = '';
@@ -441,10 +445,12 @@ export const SubtitlesManager = {
             const btn = document.createElement('button');
             btn.className = 'portal-context-menu-item active fw-bold';
             btn.type = 'button';
+            btn.disabled = true;
+            btn.setAttribute('aria-disabled', 'true');
             btn.setAttribute('data-audio-id', 'default');
-            btn.innerHTML = `<ion-icon name="volume-high"></ion-icon> <span>Default Audio Track</span>`;
+            btn.innerHTML = `<ion-icon name="volume-high"></ion-icon> <span>Default Audio</span>`;
             audioList.appendChild(btn);
-            if (audioLabel) audioLabel.textContent = 'Audio';
+            if (audioLabel) audioLabel.textContent = 'Default Audio';
             // retry once shortly after metadata (tracks often populate late)
             if (!this.player._audioRetry) {
                 this.player._audioRetry = setTimeout(() => { this.player._audioRetry = null; this.setupAudioTracks(); }, 600);

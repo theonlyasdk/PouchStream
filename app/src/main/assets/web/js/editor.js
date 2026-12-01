@@ -4,10 +4,13 @@
 import { Api } from './api.js?v=3';
 import { UI } from './ui.js?v=3';
 
+const compactEditor = window.matchMedia('(max-width: 767px)');
+
 export const Editor = {
     activePath: null,
     modalInstance: null,
     isDirty: false,
+    previousFocus: null,
     onSaveSuccess: null,
     monacoInstance: null,
     monacoLoadingPromise: null,
@@ -69,21 +72,11 @@ export const Editor = {
             return this.monacoLoadingPromise;
         }
 
-        // Configure Worker proxy for cross-origin CDN compatibility
-        if (!window.MonacoEnvironment) {
-            window.MonacoEnvironment = {
-                getWorkerUrl: function (workerId, label) {
-                    const proxy = `self.MonacoEnvironment = { baseUrl: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/' }; importScripts('https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/base/worker/workerMain.js');`;
-                    return `data:text/javascript;charset=utf-8,${encodeURIComponent(proxy)}`;
-                }
-            };
-        }
-
         this.monacoLoadingPromise = new Promise((resolve, reject) => {
             if (typeof window.require !== 'undefined') {
                 window.require.config({
                     paths: {
-                        'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs'
+                        'vs': '/vendor/monaco/vs'
                     }
                 });
 
@@ -228,8 +221,9 @@ export const Editor = {
         const btnClose = document.getElementById('btnCloseEditor');
         if (btnClose) {
             btnClose.addEventListener('click', () => {
-                this.close();
-                if (this.onCloseCallback) this.onCloseCallback();
+                if (this.requestClose()) {
+                    if (this.onCloseCallback) this.onCloseCallback();
+                }
             });
         }
 
@@ -262,6 +256,12 @@ export const Editor = {
                 this.monacoInstance.layout();
             }
         });
+        compactEditor.addEventListener('change', () => {
+            this.monacoInstance?.updateOptions({
+                minimap: { enabled: !compactEditor.matches },
+                lineNumbersMinChars: compactEditor.matches ? 3 : 5
+            });
+        });
 
         window.addEventListener('beforeunload', (e) => {
             if (this.isDirty) {
@@ -269,15 +269,20 @@ export const Editor = {
                 e.returnValue = '';
             }
         });
+    },
 
-        // Preload Monaco in background
-        this.ensureMonaco().catch(e => {
-            console.warn('Monaco preloading deferred:', e.message);
-        });
+    requestClose() {
+        if (this.isDirty && !window.confirm('Discard unsaved changes?')) {
+            return false;
+        }
+        this.close();
+        return true;
     },
 
     close() {
         this.isDirty = false;
+        const btnSave = document.getElementById('btnEditorSave');
+        if (btnSave) btnSave.disabled = false;
         try {
             if (document.fullscreenElement || document.webkitFullscreenElement) {
                 const exit = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
@@ -305,9 +310,17 @@ export const Editor = {
         }
         if (workspaceView) workspaceView.classList.remove('d-none');
         if (toolbar) toolbar.classList.remove('d-none');
+
+        if (this.previousFocus && document.contains(this.previousFocus)) {
+            try { this.previousFocus.focus({ preventScroll: true }); } catch (_) {}
+        }
+        this.previousFocus = null;
     },
 
     async open(path, name) {
+        if (!this.activePath) {
+            this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }
         this.activePath = path;
         this.isDirty = false;
         try { localStorage.setItem('pouchstream:lastOpenedFile', JSON.stringify({ path, name, type: 'editor' })); } catch {}
@@ -316,12 +329,19 @@ export const Editor = {
         const pathEl = document.getElementById('editorModalPath');
         const container = document.getElementById('monacoEditorContainer');
         const textarea = document.getElementById('editorTextarea');
+        const statsEl = document.getElementById('editorMetrics');
+        const btnSave = document.getElementById('btnEditorSave');
+        const btnClose = document.getElementById('btnCloseEditor');
         const editorView = document.getElementById('contentEditorView');
         const workspaceView = document.getElementById('workspaceView');
         const toolbar = document.getElementById('portalToolbar');
 
         if (titleEl) titleEl.textContent = name;
         if (pathEl) pathEl.textContent = `/${path}`;
+        if (btnSave) btnSave.disabled = true;
+        if (statsEl) statsEl.textContent = 'Loading file...';
+        if (container) container.classList.add('d-none');
+        if (textarea) textarea.classList.add('d-none');
 
         const imageView = document.getElementById('contentImageView');
         const pdfView = document.getElementById('contentPdfView');
@@ -339,6 +359,7 @@ export const Editor = {
             editorView.classList.remove('d-none');
             editorView.classList.add('d-flex');
         }
+        if (btnClose) btnClose.focus({ preventScroll: true });
 
         let content = '';
         try {
@@ -349,9 +370,12 @@ export const Editor = {
             this.close();
             return;
         }
+        if (this.activePath !== path) return;
+        if (btnSave) btnSave.disabled = false;
 
         try {
             const monaco = await this.ensureMonaco();
+            await document.fonts.load('13px "JetBrains Mono"').catch(() => {});
             const language = this.getLanguageForPath(path);
 
             if (!this.monacoInstance && container) {
@@ -361,8 +385,9 @@ export const Editor = {
                     theme: this.currentTheme,
                     automaticLayout: true,
                     fontSize: this.currentFontSize,
-                    fontFamily: "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace",
-                    minimap: { enabled: true },
+                    fontFamily: "'JetBrains Mono', monospace",
+                    minimap: { enabled: !compactEditor.matches },
+                    lineNumbersMinChars: compactEditor.matches ? 3 : 5,
                     scrollBeyondLastLine: false,
                     renderWhitespace: 'selection',
                     tabSize: 4,
@@ -391,7 +416,7 @@ export const Editor = {
                             const lbl = document.getElementById('lblEditorFontSize');
                             if (lbl) lbl.textContent = `${newSize}px`;
                             try {
-                                localStorage.setItem('pouchstream_editor_fontsize', newSize.toString());
+                                localStorage.setItem('editor.monaco:font_size', newSize.toString());
                             } catch (_) {}
                         }
                     }

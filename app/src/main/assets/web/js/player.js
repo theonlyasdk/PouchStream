@@ -1,6 +1,6 @@
 import { SubtitlesManager } from './modules/subtitles.js?v=3';
 import { Metadata } from './modules/metadata.js?v=3';
-import { setupHotkeys, setupPlayerOptions } from './modules/playerControls.js?v=3';
+import { setupCompactVideoOptions, setupHotkeys, setupPlayerOptions } from './modules/playerControls.js?v=3';
 /**
  * PouchStream Custom Video Player Component Module
  */
@@ -12,6 +12,7 @@ import { PlayerSync } from './sync.js?v=3';
 export const Player = {
     onCloseCallback: null,
     videoEl: null,
+    previousFocus: null,
     isScrubbing: false,
     lastVolume: 1,
     controlsTimeout: null,
@@ -108,7 +109,7 @@ export const Player = {
                         <ion-icon name="videocam-outline" class="sync-conflict-meta-icon"></ion-icon>
                         <div class="sync-conflict-meta-text">
                             <p class="sync-conflict-filename text-truncate" title="${UI.escapeHtml(name)}">${UI.escapeHtml(name)}</p>
-                            <p class="sync-conflict-desc">Which position should we keep? The web portal and the phone app will both resume from it.</p>
+                            <p class="sync-conflict-desc">Select position to keep. Both portal and app will resume from this point.</p>
                         </div>
                     </div>
                     <button type="button" class="btn btn-outline-info w-100 text-start sync-conflict-choice" data-sync-choice="web">
@@ -159,6 +160,7 @@ export const Player = {
         this.setupEventListeners();
         this.setupSubtitleFileInput();
         setupPlayerOptions(this);
+        setupCompactVideoOptions();
         setupHotkeys(this);
 
         // Portal mirrors the synced appearance; flush watch state on unload
@@ -213,6 +215,7 @@ export const Player = {
         // Fullscreen controls — robust for any video size / subtitles: paused = always visible, playing = hide both after 1s idle, show on move
         const controlsBar = document.getElementById('videoControlsBar');
         const topBar = document.getElementById('videoTopBar');
+        const optionsSheet = document.getElementById('videoOptionsSheet');
         const getIsFullscreen = () => {
             const fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement;
             if (fsEl) return true;
@@ -241,7 +244,7 @@ export const Player = {
                 this.controlsTimeout = setTimeout(() => {
                     // Never hide while scrubbing or dropdown open (e.g. subtitles menu)
                     const openDropdown = (controlsBar ? controlsBar.querySelector('.dropdown-menu.show') : null) || (topBar ? topBar.querySelector('.dropdown-menu.show') : null);
-                    if (this.isScrubbing || openDropdown) return;
+                    if (this.isScrubbing || openDropdown || optionsSheet?.open) return;
                     if (controlsBar) controlsBar.classList.add('controls-hidden');
                     // Top bar must hide together with bottom in fullscreen — use captured + live check for robustness
                     if (topBar && (isFsAtSchedule || getIsFullscreen())) topBar.classList.add('controls-hidden');
@@ -250,8 +253,9 @@ export const Player = {
                 }, 1000);
             }
         };
-        // Debug marker to verify edit applied (check DevTools console)
-        console.log('[PouchStream] player v2.2 fullscreen controls loaded — isFs?', getIsFullscreen());
+        optionsSheet?.addEventListener('close', () => {
+            if (this.currentPath) showControls();
+        });
 
         if (videoStage) {
             videoStage.addEventListener('mousemove', showControls);
@@ -406,6 +410,10 @@ export const Player = {
                 const pct = (cur / dur) * 100;
                 if (playedBar) playedBar.style.width = `${pct}%`;
                 if (thumb) thumb.style.left = `${pct}%`;
+                if (progressContainer) {
+                    progressContainer.setAttribute('aria-valuenow', String(Math.round(pct)));
+                    progressContainer.setAttribute('aria-valuetext', `${this.formatTime(cur)} of ${this.formatTime(dur)}`);
+                }
             }
             this.renderActiveSubtitleCue();
             saveCurrentSeek();
@@ -509,18 +517,53 @@ export const Player = {
             });
         }
 
-        // Scrubber / Progress dragging & seeking
+        // Scrubber / Progress dragging & seeking (mouse, touch, and keyboard)
         if (progressContainer) {
+            progressContainer.setAttribute('role', 'slider');
+            progressContainer.setAttribute('tabindex', '0');
+            progressContainer.setAttribute('aria-label', 'Seek video');
+            progressContainer.setAttribute('aria-valuemin', '0');
+            progressContainer.setAttribute('aria-valuemax', '100');
+            progressContainer.setAttribute('aria-valuenow', '0');
+
+            const getClientX = (e) => {
+                if (e.touches && e.touches.length > 0) return e.touches[0].clientX;
+                if (e.changedTouches && e.changedTouches.length > 0) return e.changedTouches[0].clientX;
+                return e.clientX;
+            };
+
             const seek = (e) => {
                 const rect = progressContainer.getBoundingClientRect();
-                const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                if (!rect.width) return;
+                const pos = Math.max(0, Math.min(1, (getClientX(e) - rect.left) / rect.width));
                 if (video.duration) {
                     video.currentTime = pos * video.duration;
                 }
                 const pct = pos * 100;
                 if (playedBar) playedBar.style.width = `${pct}%`;
                 if (thumb) thumb.style.left = `${pct}%`;
+                progressContainer.setAttribute('aria-valuenow', String(Math.round(pct)));
+                if (video.duration) {
+                    progressContainer.setAttribute('aria-valuetext', `${this.formatTime(video.currentTime)} of ${this.formatTime(video.duration)}`);
+                }
             };
+
+            progressContainer.addEventListener('keydown', (e) => {
+                if (!video.duration) return;
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    video.currentTime = Math.max(0, video.currentTime - 5);
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    video.currentTime = Math.min(video.duration, video.currentTime + 5);
+                } else if (e.key === 'Home') {
+                    e.preventDefault();
+                    video.currentTime = 0;
+                } else if (e.key === 'End') {
+                    e.preventDefault();
+                    video.currentTime = video.duration;
+                }
+            });
 
             progressContainer.addEventListener('mousedown', (e) => {
                 this.isScrubbing = true;
@@ -540,6 +583,27 @@ export const Player = {
                     progressContainer.classList.remove('is-scrubbing');
                 }
             });
+
+            progressContainer.addEventListener('touchstart', (e) => {
+                this.isScrubbing = true;
+                progressContainer.classList.add('is-scrubbing');
+                seek(e);
+            }, { passive: true });
+
+            window.addEventListener('touchmove', (e) => {
+                if (this.isScrubbing) {
+                    seek(e);
+                }
+            }, { passive: true });
+
+            const stopTouchScrub = () => {
+                if (this.isScrubbing) {
+                    this.isScrubbing = false;
+                    progressContainer.classList.remove('is-scrubbing');
+                }
+            };
+            window.addEventListener('touchend', stopTouchScrub, { passive: true });
+            window.addEventListener('touchcancel', stopTouchScrub, { passive: true });
         }
 
         // Playback Speed Selector
@@ -663,6 +727,9 @@ export const Player = {
     setupAudioTracks() { SubtitlesManager.setupAudioTracks(); },
     extractVideoMetadataTitle(path, fallbackName) { return Metadata.extractVideoMetadataTitle(path, fallbackName); },
     play(path, name) {
+        if (!this.currentPath) {
+            this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }
         this.currentPath = path;
         this.currentName = name;
         try { localStorage.setItem('pouchstream:lastOpenedFile', JSON.stringify({ path, name, type: 'video' })); } catch {}
@@ -692,12 +759,27 @@ export const Player = {
         const titleEl = document.getElementById('videoTitle');
         const videoEl = document.getElementById('videoPlayer');
         const dlBtn = document.getElementById('btnVideoDownload');
+        const btnClose = document.getElementById('btnCloseVideo');
         const videoView = document.getElementById('contentVideoView');
         const workspaceView = document.getElementById('workspaceView');
         const toolbar = document.getElementById('portalToolbar');
         const bufferSpinner = document.getElementById('videoBufferSpinner');
         const controlsBar = document.getElementById('videoControlsBar');
         const topBar = document.getElementById('videoTopBar');
+        const playedBar = document.getElementById('videoProgressPlayed');
+        const bufferedBar = document.getElementById('videoProgressBuffered');
+        const thumb = document.getElementById('videoProgressThumb');
+        const currentTimeLabel = document.getElementById('videoCurrentTime');
+        const durationLabel = document.getElementById('videoDuration');
+        const progressContainer = document.getElementById('videoProgressContainer');
+
+        // Reset progress UI immediately when switching videos
+        if (playedBar) playedBar.style.width = '0%';
+        if (bufferedBar) bufferedBar.style.width = '0%';
+        if (thumb) thumb.style.left = '0%';
+        if (currentTimeLabel) currentTimeLabel.textContent = '0:00';
+        if (durationLabel) durationLabel.textContent = '0:00';
+        if (progressContainer) progressContainer.setAttribute('aria-valuenow', '0');
 
         // Show file name immediately, then upgrade to metadata title when one exists
         this.currentDisplayTitle = null;
@@ -743,6 +825,7 @@ export const Player = {
             videoView.classList.remove('d-none');
             videoView.classList.add('d-flex');
         }
+        if (btnClose) btnClose.focus({ preventScroll: true });
     },
 
     stop() {
@@ -774,6 +857,7 @@ export const Player = {
         this.currentPath = null;
         this.currentName = null;
         this.currentDisplayTitle = null;
+        document.getElementById('videoOptionsSheet')?.close?.();
         this.clearSubtitles();
 
         const videoEl = document.getElementById('videoPlayer');
@@ -801,6 +885,11 @@ export const Player = {
         }
         if (workspaceView) workspaceView.classList.remove('d-none');
         if (toolbar) toolbar.classList.remove('d-none');
+
+        if (this.previousFocus && document.contains(this.previousFocus)) {
+            try { this.previousFocus.focus({ preventScroll: true }); } catch (_) {}
+        }
+        this.previousFocus = null;
     }
 };
 

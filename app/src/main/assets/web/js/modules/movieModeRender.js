@@ -18,10 +18,10 @@ function folderLabel(data) {
 }
 
 function eyebrowText(feature, data) {
-    if (feature.position > 0 && !feature.watched) return 'Continue watching from your library';
-    if (data.recentlyAdded?.[0]?.path === feature.path) return 'Latest addition to this folder';
-    if (feature.favorite) return 'Saved in your My List';
-    if ((data.recentlyAdded?.length || 0) > 1) return 'New in the server';
+    if (feature.position > 0 && !feature.watched) return 'Continue watching';
+    if (data.recentlyAdded?.[0]?.path === feature.path) return 'Latest in folder';
+    if (feature.favorite) return 'In My List';
+    if ((data.recentlyAdded?.length || 0) > 1) return 'Recently added';
     return 'Movie Mode';
 }
 
@@ -43,15 +43,15 @@ function cardMarkup(item) {
         ? `<span class="mm-card-progress" aria-hidden="true"><span style="width:${Math.round(item.progressRatio * 100)}%"></span></span>`
         : '';
     const favorite = item.favorite
-        ? '<span class="mm-card-favorite" title="In My List"><ion-icon name="star" aria-hidden="true"></ion-icon></span>'
+        ? '<span class="mm-card-favorite" title="In My List"><i data-lucide="star" aria-hidden="true"></i></span>'
         : '';
 
     return `
         <button type="button" class="mm-card" data-mm-select="${escapeHtml(item.path)}" aria-label="View details for ${escapeHtml(item.title)}">
             <span class="mm-card-art">
                 <img src="${escapeHtml(item.thumbnail)}" alt="" loading="lazy" decoding="async" data-mm-thumb>
-                <span class="mm-card-fallback" aria-hidden="true"><ion-icon name="videocam"></ion-icon></span>
-                <span class="mm-card-play" aria-hidden="true"><ion-icon name="play"></ion-icon></span>
+                <span class="mm-card-fallback" aria-hidden="true"><i data-lucide="film"></i></span>
+                <span class="mm-card-play" aria-hidden="true"><i data-lucide="play"></i></span>
                 ${favorite}
                 ${progress}
             </span>
@@ -65,7 +65,7 @@ function cardMarkup(item) {
 function railMarkup(title, items, tabTarget) {
     if (!items.length) return '';
     const heading = tabTarget
-        ? `<h2 class="mm-rail-title"><button type="button" class="mm-rail-link" data-mm-tab="${tabTarget}" aria-label="View all ${escapeHtml(title)}"><span>${escapeHtml(title)}</span><ion-icon name="chevron-right-lean" class="mm-rail-chevron" aria-hidden="true"></ion-icon></button></h2>`
+        ? `<h2 class="mm-rail-title"><button type="button" class="mm-rail-link" data-mm-tab="${tabTarget}" aria-label="View all ${escapeHtml(title)}"><span>${escapeHtml(title)}</span><i data-lucide="chevron-right" class="mm-rail-chevron" aria-hidden="true"></i></button></h2>`
         : `<h2>${escapeHtml(title)}</h2>`;
     return `
         <section class="mm-rail" aria-label="${escapeHtml(title)}">
@@ -80,7 +80,7 @@ function sortOptionMarkup(value, label, activeField, activeOrder) {
     const selected = value === activeField;
     const direction = (order, icon) => {
         const active = selected && activeOrder === order;
-        return `<button type="button" class="mm-sort-dir${active ? ' is-active' : ''}" data-mm-sort-dir="${order}" data-mm-sort-dir-field="${value}" aria-label="Sort ${escapeHtml(label)} ${order === 'asc' ? 'ascending' : 'descending'}" aria-pressed="${active ? 'true' : 'false'}"><ion-icon name="${icon}" aria-hidden="true"></ion-icon></button>`;
+        return `<button type="button" class="mm-sort-dir${active ? ' is-active' : ''}" data-mm-sort-dir="${order}" data-mm-sort-dir-field="${value}" aria-label="Sort ${escapeHtml(label)} ${order === 'asc' ? 'ascending' : 'descending'}" aria-pressed="${active ? 'true' : 'false'}"><i data-lucide="${icon}" aria-hidden="true"></i></button>`;
     };
     return `
         <div class="mm-sort-option-row${selected ? ' is-selected' : ''}" role="none">
@@ -97,11 +97,11 @@ function sortControlMarkup(viewState) {
     const order = viewState.sortOrder || 'asc';
     return `
         <div class="mm-sort" data-mm-sort>
-            <button type="button" class="mm-sort-btn" data-mm-sort-toggle aria-expanded="false" aria-haspopup="menu" title="Sort and filter videos">
-                <ion-icon name="sort" aria-hidden="true"></ion-icon>
-                <span>Sort &amp; Filter</span>
+            <button type="button" class="mm-sort-btn" data-mm-sort-toggle aria-expanded="false" aria-haspopup="menu" title="Sort videos" aria-label="Sort videos">
+                <i data-lucide="arrow-up-down" aria-hidden="true"></i>
+                <span>Sort</span>
             </button>
-            <div class="mm-sort-menu d-none" data-mm-sort-menu role="menu" aria-label="Sort and filter videos">
+            <div class="mm-sort-menu d-none" data-mm-sort-menu role="menu" aria-label="Sort videos">
                 <div class="mm-sort-group">
                     <p class="mm-sort-label">Sort by</p>
                     <div class="mm-sort-options">
@@ -113,7 +113,7 @@ function sortControlMarkup(viewState) {
                 </div>
                 <div class="mm-sort-actions">
                     <button type="button" class="mm-sort-action" data-mm-sort-clear>Clear</button>
-                    <button type="button" class="mm-sort-action mm-sort-action--apply" data-mm-sort-apply>Submit</button>
+                    <button type="button" class="mm-sort-action mm-sort-action--apply" data-mm-sort-apply>Apply</button>
                 </div>
             </div>
         </div>`;
@@ -140,12 +140,12 @@ function gridMarkup(title, items, emptyTitle, emptyCopy, emptyTab, viewState) {
 function folderMarkup(folder) {
     return `
         <button type="button" class="mm-folder-card" data-mm-folder="${escapeHtml(folder.path)}" aria-label="Open collection ${escapeHtml(folder.name)}">
-            <span class="mm-folder-icon" aria-hidden="true"><ion-icon name="folder"></ion-icon></span>
+            <span class="mm-folder-icon" aria-hidden="true"><i data-lucide="folder"></i></span>
             <span class="mm-folder-copy">
                 <span class="mm-folder-name" title="${escapeHtml(folder.name)}">${escapeHtml(folder.name)}</span>
                 <span class="mm-folder-meta">Collection</span>
             </span>
-            <ion-icon name="chevron-forward" class="mm-folder-arrow" aria-hidden="true"></ion-icon>
+            <i data-lucide="chevron-right" class="mm-folder-arrow" aria-hidden="true"></i>
         </button>`;
 }
 
@@ -164,7 +164,7 @@ function emptyState(title, copy, tabTarget) {
         : '';
     return `
         <div class="mm-state mm-state-empty">
-            <ion-icon name="videocam" class="mm-state-icon" aria-hidden="true"></ion-icon>
+            <i data-lucide="film" class="mm-state-icon" aria-hidden="true"></i>
             <h2>${escapeHtml(title)}</h2>
             <p>${escapeHtml(copy)}</p>
             ${action}
@@ -173,15 +173,18 @@ function emptyState(title, copy, tabTarget) {
 
 function overviewMarkup(feature, data) {
     if (!feature) return '';
-    const resume = feature.position > 0 && !feature.watched
-        ? ` Resume playback from ${formatDuration(feature.position)}.`
-        : '';
-    const favorite = feature.favorite ? ' It is in your My List.' : '';
+    const bits = [formatLabel(feature), formatBytes(feature.size), `Modified ${formatDate(feature.lastModified)}`];
+    if (feature.position > 0 && !feature.watched) {
+        bits.push(`Resume ${formatDuration(feature.position)}`);
+    }
+    if (feature.favorite) {
+        bits.push('In My List');
+    }
     return `
         <section class="mm-overview" aria-label="Video details">
             <div class="mm-overview-copy">
                 <h2>Overview</h2>
-                <p>${escapeHtml(feature.title)} is a ${escapeHtml(formatLabel(feature))} video from your PouchStream library, last modified ${escapeHtml(formatDate(feature.lastModified))}.${escapeHtml(resume + favorite)}</p>
+                <p>${escapeHtml(bits.join(' · '))}</p>
             </div>
             <div class="mm-facts-wrap">
                 <h2>File details</h2>
@@ -205,7 +208,7 @@ function heroMarkup(feature, data) {
         ? `Resume ${formatDuration(feature.position)}`
         : 'Play';
     const favoriteLabel = feature.favorite ? 'In My List' : 'Add to My List';
-    const favoriteIcon = feature.favorite ? 'star' : 'star-outline';
+    const favoriteIcon = feature.favorite ? 'check' : 'plus';
     const resumeLine = feature.position > 0 && !feature.watched
         ? `<span>${escapeHtml(formatDuration(feature.position))} watched</span>`
         : '';
@@ -213,7 +216,7 @@ function heroMarkup(feature, data) {
     return `
         <section class="mm-hero" aria-label="Featured video">
             <div class="mm-hero-media">
-                <div class="mm-hero-poster" data-mm-hero-bg="${escapeHtml(feature.heroThumbnail || feature.thumbnail)}" role="presentation"></div>
+                <img class="mm-hero-img" src="${escapeHtml(feature.heroThumbnail || feature.thumbnail)}" alt="" decoding="async" data-mm-hero-img>
                 <span class="mm-hero-fallback" aria-hidden="true"></span>
             </div>
             <div class="mm-hero-shade" aria-hidden="true"></div>
@@ -230,11 +233,11 @@ function heroMarkup(feature, data) {
                 </div>
                 <div class="mm-hero-actions">
                     <button type="button" class="mm-btn mm-btn-primary" data-mm-play>
-                        <ion-icon name="play" aria-hidden="true"></ion-icon>
+                        <i data-lucide="play" aria-hidden="true"></i>
                         <span>${escapeHtml(primaryLabel)}</span>
                     </button>
                     <button type="button" class="mm-btn mm-btn-secondary${feature.favorite ? ' is-active' : ''}" data-mm-favorite>
-                        <ion-icon name="${favoriteIcon}" aria-hidden="true"></ion-icon>
+                        <i data-lucide="${favoriteIcon}" aria-hidden="true"></i>
                         <span>${escapeHtml(favoriteLabel)}</span>
                     </button>
                 </div>
@@ -247,7 +250,7 @@ function parentBarMarkup(data) {
     return `
         <div class="mm-library-bar">
             <button type="button" class="mm-back" data-mm-parent>
-                <ion-icon name="chevron-back" aria-hidden="true"></ion-icon>
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
                 <span>Parent folder</span>
             </button>
             <span class="mm-library-path">${escapeHtml(data.path)}</span>
@@ -296,7 +299,7 @@ function contentBody(data, viewState, feature) {
         if (!results.length) {
             return `
                 <div class="mm-state mm-state-empty">
-                    <ion-icon name="search" class="mm-state-icon" aria-hidden="true"></ion-icon>
+                    <i data-lucide="search" class="mm-state-icon" aria-hidden="true"></i>
                     <h2>No matches for “${escapeHtml(query)}”</h2>
                     <p>Try a shorter title or a different file name.</p>
                     <button type="button" class="mm-btn mm-btn-secondary" data-mm-clear-search>Clear search</button>
@@ -317,7 +320,7 @@ function contentBody(data, viewState, feature) {
 
     if (!data.videos.length) {
         const empty = data.folders.length
-            ? `<div class="mm-empty-inline"><ion-icon name="videocam" aria-hidden="true"></ion-icon><div><h2>No videos in this folder</h2><p>Open a collection below to find videos.</p></div></div>`
+            ? `<div class="mm-empty-inline"><i data-lucide="film" aria-hidden="true"></i><div><h2>No videos in this folder</h2><p>Open a collection below to find videos.</p></div></div>`
             : emptyState('No videos in this folder', 'Add videos to this folder, or exit Movie Mode to browse the rest of your library.', null);
         return `${empty}${foldersMarkup(data.folders)}`;
     }
@@ -343,10 +346,19 @@ export function renderMovieModeContent(container, data, viewState) {
 }
 
 function hydrateMedia(root) {
-    root.querySelectorAll('[data-mm-hero-bg]').forEach(layer => {
-        const src = layer.getAttribute('data-mm-hero-bg');
-        if (!src) return;
-        layer.style.backgroundImage = `url(${JSON.stringify(src)})`;
+    root.querySelectorAll('img[data-mm-hero-img]').forEach(img => {
+        const markLoaded = () => img.classList.add('is-loaded');
+        const markMissing = () => {
+            img.classList.add('is-missing');
+            img.closest('.mm-hero-media')?.classList.add('is-missing');
+        };
+        if (img.complete) {
+            if (img.naturalWidth > 0) markLoaded();
+            else markMissing();
+        } else {
+            img.addEventListener('load', markLoaded, { once: true });
+            img.addEventListener('error', markMissing, { once: true });
+        }
     });
     root.querySelectorAll('img[data-mm-thumb]').forEach(img => {
         const markMissing = () => {

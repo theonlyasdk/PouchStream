@@ -10,6 +10,7 @@ export const ImageViewer = {
     stageEl: null,
     currentPath: null,
     currentName: null,
+    previousFocus: null,
     zoomLevel: 1.0,
     fitMode: true,
     rotation: 0,
@@ -176,6 +177,9 @@ export const ImageViewer = {
             this.imageEl.addEventListener('load', () => {
                 const spinner = document.getElementById('imageLoadingSpinner');
                 if (spinner) spinner.classList.add('d-none');
+                this.clearErrorState();
+                this.imageEl.classList.remove('d-none');
+                this.setTransformControlsDisabled(false);
                 this.naturalWidth = this.imageEl.naturalWidth || 0;
                 this.naturalHeight = this.imageEl.naturalHeight || 0;
                 this.updateResolutionLabel();
@@ -185,7 +189,10 @@ export const ImageViewer = {
             this.imageEl.addEventListener('error', () => {
                 const spinner = document.getElementById('imageLoadingSpinner');
                 if (spinner) spinner.classList.add('d-none');
-                UI.showToast('Preview Error', 'Failed to load image format', 'danger');
+                this.imageEl.classList.add('d-none');
+                this.setTransformControlsDisabled(true);
+                this.showErrorState('Failed to load image.');
+                UI.showToast('Preview Error', 'Failed to load image', 'danger');
             });
         }
     },
@@ -249,13 +256,57 @@ export const ImageViewer = {
         return State.items.filter(item => UI.isImage(item));
     },
 
+    setTransformControlsDisabled(disabled) {
+        const ids = [
+            'btnImageZoomIn',
+            'btnImageZoomOut',
+            'btnImageZoomReset',
+            'btnImageRotateLeft',
+            'btnImageRotateRight',
+            'btnImageFlipH'
+        ];
+        ids.forEach((id) => {
+            const btn = document.getElementById(id);
+            if (btn) btn.disabled = !!disabled;
+        });
+    },
+
+    showErrorState(message) {
+        if (!this.stageEl) return;
+        let errEl = document.getElementById('imageErrorState');
+        if (!errEl) {
+            errEl = document.createElement('div');
+            errEl.id = 'imageErrorState';
+            errEl.className = 'text-secondary small text-center px-3';
+            errEl.setAttribute('role', 'alert');
+            this.stageEl.appendChild(errEl);
+        }
+        errEl.textContent = message;
+        errEl.classList.remove('d-none');
+    },
+
+    clearErrorState() {
+        const errEl = document.getElementById('imageErrorState');
+        if (errEl) errEl.classList.add('d-none');
+    },
+
     open(path, name) {
+        const isInitialOpen = !this.currentPath;
+        if (isInitialOpen) {
+            this.previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }
         this.currentPath = path;
         this.currentName = name;
+        this.naturalWidth = 0;
+        this.naturalHeight = 0;
+        this.updateResolutionLabel();
+        this.clearErrorState();
+        this.setTransformControlsDisabled(true);
         try { localStorage.setItem('pouchstream:lastOpenedFile', JSON.stringify({ path, name, type: 'image' })); } catch {}
 
         const titleEl = document.getElementById('imageTitle');
         const dlBtn = document.getElementById('btnImageDownload');
+        const btnClose = document.getElementById('btnCloseImage');
         const imageView = document.getElementById('contentImageView');
         const workspaceView = document.getElementById('workspaceView');
         const toolbar = document.getElementById('portalToolbar');
@@ -268,6 +319,7 @@ export const ImageViewer = {
         this.updateGalleryControls();
 
         if (this.imageEl) {
+            this.imageEl.classList.remove('d-none');
             this.imageEl.src = `/api/stream?path=${encodeURIComponent(path)}`;
         }
 
@@ -297,6 +349,9 @@ export const ImageViewer = {
         if (imageView) {
             imageView.classList.remove('d-none');
             imageView.classList.add('d-flex');
+        }
+        if (isInitialOpen && btnClose) {
+            btnClose.focus({ preventScroll: true });
         }
     },
 
@@ -328,7 +383,9 @@ export const ImageViewer = {
 
         if (this.imageEl) {
             this.imageEl.removeAttribute('src');
+            this.imageEl.classList.remove('d-none');
         }
+        this.clearErrorState();
 
         if (imageView) {
             imageView.classList.add('d-none');
@@ -336,6 +393,11 @@ export const ImageViewer = {
         }
         if (workspaceView) workspaceView.classList.remove('d-none');
         if (toolbar) toolbar.classList.remove('d-none');
+
+        if (this.previousFocus && document.contains(this.previousFocus)) {
+            try { this.previousFocus.focus({ preventScroll: true }); } catch (_) {}
+        }
+        this.previousFocus = null;
     },
 
     prevImage() {
