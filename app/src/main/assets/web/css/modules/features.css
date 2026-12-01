@@ -6,15 +6,25 @@
    or center-aligned stat blocks. */
 
 /* Stats Modal Header Refresh Button */
+.stats-modal-header {
+    min-height: 44px;
+    padding: 0 0 0 1rem;
+}
+
+.stats-modal-header .btn-close {
+    margin: auto 1rem;
+}
+
 .stats-refresh-btn {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
     background-color: transparent;
     color: #d1d5db;
-    border: 1px solid #495057;
+    border: 0;
+    border-inline: 1px solid var(--bs-border-color);
     border-radius: 0 !important;
-    padding: 0.25rem 0.65rem;
+    padding: 0 0.65rem;
     font-size: 0.75rem;
     font-weight: 500;
     cursor: pointer;
@@ -31,6 +41,11 @@
 .stats-refresh-btn:active {
     background-color: #262626;
     color: #ffffff;
+}
+
+.stats-refresh-btn:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
 }
 
 .stats-refresh-btn:disabled,
@@ -152,8 +167,8 @@
 }
 
 .stats-action-btn--danger:hover {
-    background-color: #ef4444 !important;
-    border-color: #ef4444 !important;
+    background-color: #dc2626 !important;
+    border-color: #dc2626 !important;
     color: #ffffff !important;
 }
 
@@ -175,6 +190,10 @@
     justify-content: space-between;
     padding: 12px 16px;
     border-bottom: 1px solid #1a1a1a;
+}
+
+.stats-client-row > * {
+    min-width: 0;
 }
 
 .stats-client-row:hover {
@@ -201,15 +220,19 @@
     margin-top: 2px;
 }
 
+.stats-client-user-agent {
+    overflow-wrap: anywhere;
+}
+
 .stats-client-file {
     font-size: 0.75rem;
     color: #d1d5db;
     margin-top: 4px;
-    max-width: 380px;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: monospace;
+    font-family: var(--bs-font-monospace);
 }
 
 .stats-client-transfer {
@@ -230,7 +253,7 @@
 
 .stats-blocked-ip {
     color: #e5e7eb;
-    font-family: monospace;
+    font-family: var(--bs-font-monospace);
 }
 
 /* Recent requests table — proper bordered table */
@@ -260,7 +283,7 @@
 .stats-requests-table .col-method {
     width: 56px;
     text-align: left;
-    font-family: monospace;
+    font-family: var(--bs-font-monospace);
     font-weight: 600;
 }
 
@@ -275,7 +298,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: monospace;
+    font-family: var(--bs-font-monospace);
 }
 
 .stats-requests-table .col-ip {
@@ -317,17 +340,27 @@
     .stats-overview-table td {
         flex: 1 1 50%;
         box-sizing: border-box;
+        overflow-wrap: anywhere;
     }
     .stats-overview-table td[colspan="3"] {
         flex: 1 1 100%;
     }
 
-    /* Hide some request columns on mobile */
+    /* Hide secondary request columns on narrow screens so path remains readable */
     .stats-requests-table .col-ip,
     .stats-requests-table .col-size,
+    .stats-requests-table .col-clock,
     .stats-requests-table th:nth-child(4),
-    .stats-requests-table th:nth-child(5) {
+    .stats-requests-table th:nth-child(5),
+    .stats-requests-table th:nth-child(7) {
         display: none;
+    }
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+    .stats-action-btn {
+        min-height: 44px;
+        padding: 0.4rem 0.85rem;
     }
 }
 
@@ -445,14 +478,39 @@ td[data-name-cell] .file-name-label {
     line-height: 20px;
     display: inline-block;
 }
-tr:hover .star-btn { opacity: 1; pointer-events: auto; }
+tr:hover .star-btn,
+tr:focus-within .star-btn,
+.star-btn:focus-visible { opacity: 1; pointer-events: auto; }
+.star-btn:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; }
 .star-btn.is-fav { opacity: 1 !important; pointer-events: auto !important; }
-.table-dense td[data-icon-cell] { vertical-align: middle; }
-/* Show checkbox on row hover (whole row, not just icon) */
-.row-chk { display: none !important; }
+.table-dense td[data-icon-cell] { vertical-align: middle; position: relative; }
+/* Show checkbox on row hover, focus-within, or selection without removing from tab order */
+.row-chk {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    margin: 0 !important;
+    opacity: 0;
+}
 .row-icon { display: block !important; }
-tr:hover .row-chk, tr.row-selected .row-chk { display: block !important; }
-tr:hover .row-icon, tr.row-selected .row-icon { display: none !important; }
+tr:hover .row-chk,
+tr:focus-within .row-chk,
+tr.row-selected .row-chk,
+.row-chk:checked,
+.row-chk:focus-visible {
+    position: static;
+    transform: none;
+    margin: 0 auto !important;
+    opacity: 1;
+}
+tr:hover .row-icon,
+tr:focus-within .row-icon,
+tr.row-selected .row-icon,
+td[data-icon-cell]:has(.row-chk:checked) .row-icon { display: none !important; }
+@media (pointer: coarse), (max-width: 767px) {
+    .star-btn::before { content: ''; position: absolute; inset: -12px; }
+}
 /* Cascade selection animation - fast staggered when Select All */
 @keyframes cascadeSelectIn {
     0% { background-color: transparent; background-position: 100% 0; }
@@ -607,6 +665,10 @@ tr.row-cascade .row-chk { animation: cascadeChkPop 0.22s cubic-bezier(0.34,1.56,
 
 .form-check-input:focus {
     box-shadow: none;
+}
+
+.form-check-input:focus-visible {
+    box-shadow: none;
     outline: 2px solid #0d6efd;
     outline-offset: 1px;
 }
@@ -648,6 +710,11 @@ button.settings-row-item:hover {
 
 button.settings-row-item:active {
     background-color: #141414;
+}
+
+button.settings-row-item:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
 }
 
 div.settings-row-item {
@@ -705,19 +772,19 @@ video::cue {
     position: absolute;
     bottom: 56px;
     left: 50%;
-    transform: translateX(-50%);
+    transform: translate(-50%, 0);
     max-width: 86%;
     text-align: center;
     pointer-events: none;
     z-index: 60;
-    transition: bottom 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     display: flex;
     justify-content: center;
     align-items: center;
 }
 
 .video-subtitle-overlay.controls-hidden-pos {
-    bottom: 16px !important;
+    transform: translate(-50%, 40px);
 }
 
 /* Ensure subtitles stay visible in every fullscreen flavour */
@@ -728,7 +795,7 @@ video::cue {
     display: flex !important;
     visibility: visible !important;
     opacity: 1 !important;
-    z-index: 110 !important;
+    z-index: 60 !important;
     bottom: 64px !important;
 }
 
@@ -736,7 +803,7 @@ video::cue {
 #contentVideoView:-webkit-full-screen .video-subtitle-overlay.controls-hidden-pos,
 #contentVideoView:-moz-full-screen .video-subtitle-overlay.controls-hidden-pos,
 #contentVideoView.is-fullscreen .video-subtitle-overlay.controls-hidden-pos {
-    bottom: 20px !important;
+    transform: translate(-50%, 44px);
 }
 
 /* Fullscreen stage must stay relative so absolute overlay is positioned correctly */
@@ -752,7 +819,7 @@ video::cue {
     background-color: transparent !important;
     background: transparent !important;
     color: #ffffff;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
     font-size: 1.15rem;
     font-weight: 400;
     line-height: 1.4;
@@ -762,5 +829,33 @@ video::cue {
     white-space: pre-wrap;
     word-break: break-word;
     box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stats-refresh-btn.is-loading ion-icon,
+    .inline-rename-input,
+    .inline-rename-input.dismissing,
+    .file-name-label.shimmering,
+    .rename-shimmering,
+    tr.row-cascade > *,
+    tr.row-cascade .row-chk,
+    .star-btn.fav-pop,
+    .star-btn.fav-pop .fav-ring,
+    .star-particle,
+    .star-btn.fav-unpop {
+        animation: none !important;
+    }
+
+    .stats-refresh-btn,
+    .stats-action-btn,
+    .star-btn,
+    .bulk-actions-bar,
+    .portal-checkbox,
+    .portal-checkbox::after,
+    button.settings-row-item,
+    .image-preview-target,
+    .video-subtitle-overlay {
+        transition: none !important;
+    }
 }
 

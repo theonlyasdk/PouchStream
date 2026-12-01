@@ -76,11 +76,19 @@
     background-color: rgba(255, 255, 255, 0.18);
     cursor: pointer;
     position: relative;
-    transition: height 0.15s ease;
+    touch-action: none;
 }
 
-.video-progress-container:hover {
-    height: 9px;
+.video-progress-container::before {
+    content: "";
+    position: absolute;
+    inset: -18px 0;
+    z-index: 1;
+}
+
+.video-progress-container:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
 }
 
 .video-progress-buffered {
@@ -120,7 +128,8 @@
     pointer-events: none;
 }
 
-.video-progress-container:hover .video-progress-thumb {
+.video-progress-container:hover .video-progress-thumb,
+.video-progress-container:focus-visible .video-progress-thumb {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1.15);
     border-color: #ffffff;
@@ -178,9 +187,22 @@
     font-weight: bold !important;
 }
 
-.portal-context-menu-item.speed-item:hover {
+.portal-context-menu-item.speed-item:hover:not(:disabled) {
     background-color: #e5e7eb !important;
     color: #000000 !important;
+}
+
+.portal-context-menu-item.speed-item:focus-visible,
+.video-speed-btn:focus-visible,
+.video-volume-btn:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
+}
+
+.portal-context-menu-item.speed-item:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 /* Volume button & Vertical Volume Dropup menu exact width match */
@@ -228,6 +250,17 @@
     outline: none;
     background: #1f2937;
     border-radius: 3px;
+}
+
+.volume-slider-vertical:focus-visible,
+.custom-nub-slider:focus-visible {
+    outline: 2px solid #0d6efd !important;
+    outline-offset: 2px;
+}
+
+.custom-nub-slider:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
 }
 
 /* Chrome / Safari / Edge Thumb */
@@ -298,7 +331,7 @@
     pointer-events: none;
     opacity: 1;
     transition: none;
-    z-index: 100;
+    z-index: 80;
 }
 
 .video-center-indicator ion-icon {
@@ -321,5 +354,31 @@
 
 .file-name-label {
     font-weight: 600 !important;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+    .video-speed-dropdown-menu .portal-context-menu-item {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .custom-video-controls,
+    #contentVideoView:fullscreen #videoTopBar,
+    #contentVideoView:-webkit-full-screen #videoTopBar,
+    #contentVideoView.is-fullscreen #videoTopBar,
+    .video-progress-thumb,
+    .custom-nub-slider::-webkit-slider-thumb,
+    .custom-nub-slider::-moz-range-thumb {
+        transition: none !important;
+    }
+
+    .video-center-indicator.fading-out {
+        animation: none !important;
+        opacity: 0;
+    }
 }
 

@@ -5,8 +5,7 @@
     position: relative;
     transform: translateY(100%);
     opacity: 0;
-    transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
-    will-change: transform, opacity;
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
     margin: 0;
     padding: 0;
 }
@@ -34,6 +33,11 @@
 }
 .audio-icon-box:active {
     transform: scale(0.96);
+}
+.audio-icon-box:focus-visible,
+.audio-volume-btn:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
 }
 /* Audio volume dropup - mirror video volume dropup */
 .audio-volume-btn {
@@ -114,11 +118,19 @@
     background-color: #1f2937;
     cursor: pointer;
     position: relative;
-    transition: height 0.15s ease;
+    touch-action: none;
 }
 
-.audio-progress-container:hover {
-    height: 8px;
+.audio-progress-container::before {
+    content: "";
+    position: absolute;
+    inset: -18px 0;
+    z-index: 1;
+}
+
+.audio-progress-container:focus-visible {
+    outline: 2px solid #0d6efd;
+    outline-offset: -2px;
 }
 
 .audio-progress-buffered {
@@ -136,7 +148,7 @@
     top: 0;
     left: 0;
     height: 100%;
-    background-color: #a855f7;
+    background-color: #0d6efd;
     width: 0%;
     pointer-events: none;
 }
@@ -144,17 +156,53 @@
 .audio-progress-thumb {
     position: absolute;
     top: 50%;
-    transform: translate(-50%, -50%);
-    width: 12px;
-    height: 12px;
+    transform: translate(-50%, -50%) scale(0.85);
+    width: 14px;
+    height: 14px;
     background-color: #ffffff;
+    border: 2px solid #0d6efd;
     border-radius: 50%;
-    display: none;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
     pointer-events: none;
 }
 
-.audio-progress-container:hover .audio-progress-thumb {
-    display: block;
+.audio-progress-container:hover .audio-progress-thumb,
+.audio-progress-container:focus-visible .audio-progress-thumb,
+.audio-progress-container.is-scrubbing .audio-progress-thumb,
+.audio-progress-container:active .audio-progress-thumb {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+@media (max-width: 640px) {
+    .portal-audio-bar .audio-bar-inner {
+        min-height: 48px;
+        gap: 0.25rem;
+    }
+
+    .audio-icon-box {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .portal-audio-bar .portal-header-btn {
+        min-width: 44px;
+        padding-inline: 0.35rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-audio-bar,
+    .audio-icon-box,
+    .audio-progress-thumb {
+        transition: none !important;
+    }
+
+    #contentAudioVisualizer.show,
+    #contentAudioVisualizer.closing {
+        animation: none !important;
+    }
 }
 
 
