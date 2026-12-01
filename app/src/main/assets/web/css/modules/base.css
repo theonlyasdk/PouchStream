@@ -1,6 +1,10 @@
 /* PouchStream OLED High-Density Enterprise Styles */
 /* Fonts loaded via local /fonts/fonts.css */
 
+:root {
+    --bs-font-monospace: 'JetBrains Mono', ui-monospace, monospace;
+}
+
 [data-bs-theme="dark"] {
     --bs-body-bg: #000000;
     --bs-body-bg-rgb: 0, 0, 0;
@@ -12,6 +16,22 @@
     --bs-secondary-bg-rgb: 7, 7, 7;
     --bs-border-color: #495057;
     --bs-border-color-translucent: #495057;
+
+    /* PouchStream OLED Tokens */
+    --ps-bg-base: #000000;
+    --ps-surface-topbar: #060606;
+    --ps-surface-sidebar: #030303;
+    --ps-surface-toolbar: #070707;
+    --ps-surface-input: #050505;
+    --ps-surface-card: #0a0a0a;
+    --ps-surface-hover: #0e0e0e;
+    --ps-border-color: #495057;
+    --ps-text-primary: #e5e7eb;
+    --ps-text-muted: #9ca3af;
+    --ps-accent: #0d6efd;
+    --ps-accent-active: #0b5ed7;
+    --ps-danger: #ef4444;
+    --ps-focus-ring: #0d6efd;
 }
 
 /* OLED true-black base */
@@ -21,7 +41,7 @@ body,
 .portal-main,
 .portal-workspace,
 .table {
-    background-color: #000000 !important;
+    background-color: var(--ps-bg-base) !important;
 }
 
 body {
@@ -59,14 +79,15 @@ select.form-select,
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     overflow: hidden;
 }
 
 .portal-topbar {
     height: 48px;
     flex-shrink: 0;
-    border-bottom: 1px solid #495057 !important;
-    background-color: #060606 !important;
+    border-bottom: 1px solid var(--ps-border-color) !important;
+    background-color: var(--ps-surface-topbar) !important;
 }
 
 .portal-brand-icon {
@@ -92,8 +113,8 @@ select.form-select,
 .portal-sidebar {
     width: 240px;
     flex-shrink: 0;
-    border-right: 1px solid #495057 !important;
-    background-color: #030303 !important;
+    border-right: 1px solid var(--ps-border-color) !important;
+    background-color: var(--ps-surface-sidebar) !important;
     overflow-y: auto;
     transition: width 0.24s cubic-bezier(0.4, 0, 0.2, 1), transform 0.24s cubic-bezier(0.4, 0, 0.2, 1), padding 0.24s ease;
     will-change: width, transform;
@@ -114,15 +135,15 @@ select.form-select,
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background-color: #000000 !important;
+    background-color: var(--ps-bg-base) !important;
     min-width: 0;
 }
 
 /* Unified Breadcrumbs & Operations Bar (Only bar beneath topbar) */
 .portal-toolbar {
     height: 42px;
-    border-bottom: 1px solid #495057 !important;
-    background-color: #070707 !important;
+    border-bottom: 1px solid var(--ps-border-color) !important;
+    background-color: var(--ps-surface-toolbar) !important;
     flex-shrink: 0;
 }
 
@@ -172,11 +193,6 @@ select.form-select,
     }
 }
 
-.portal-workspace {
-    flex: 1;
-    overflow-y: auto;
-}
-
 /* Flush Header & Toolbar Rectangle Buttons (100% height, no border-radius, zero gap) */
 .portal-header-btn {
     display: inline-flex;
@@ -186,7 +202,7 @@ select.form-select,
     padding: 0 1.15rem;
     font-size: 0.84rem;
     font-weight: 500;
-    color: #e5e7eb;
+    color: var(--ps-text-primary);
     background-color: transparent;
     border: none;
     border-radius: 0 !important;
@@ -205,29 +221,46 @@ select.form-select,
 }
 
 /* Instant Color Inversion on Hover (no transition) */
-.portal-header-btn:hover {
-    background-color: #e5e7eb !important;
-    color: #000000 !important;
+.portal-header-btn:hover:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--ps-text-primary) !important;
+    color: var(--ps-bg-base) !important;
 }
 
-.portal-header-btn:active {
+.portal-header-btn:active:not(:disabled):not([aria-disabled="true"]) {
     background-color: #ffffff !important;
-    color: #000000 !important;
+    color: var(--ps-bg-base) !important;
+}
+
+.portal-header-btn:focus-visible {
+    outline: 2px solid var(--ps-focus-ring);
+    outline-offset: -2px;
+}
+
+.portal-header-btn:disabled,
+.portal-header-btn[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
 }
 
 .portal-header-btn.portal-header-btn-primary {
-    background-color: #0d6efd;
+    background-color: var(--ps-accent);
     color: #ffffff;
 }
 
-.portal-header-btn.portal-header-btn-primary:hover {
+.portal-header-btn.portal-header-btn-primary:hover:not(:disabled):not([aria-disabled="true"]) {
     background-color: #ffffff !important;
-    color: #0d6efd !important;
+    color: var(--ps-accent) !important;
 }
 
-.portal-header-btn.portal-header-btn-primary:active {
-    background-color: #e5e7eb !important;
-    color: #0b5ed7 !important;
+.portal-header-btn.portal-header-btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--ps-text-primary) !important;
+    color: var(--ps-accent-active) !important;
+}
+
+.portal-header-btn.portal-header-btn-primary:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: -2px;
 }
 
 /* Centered ion-icons with clean symmetric alignment */
@@ -246,8 +279,8 @@ select.form-select,
     height: 100%;
     display: flex;
     align-items: stretch;
-    background-color: #030303;
-    border-left: 1px solid #495057;
+    background-color: var(--ps-surface-sidebar);
+    border-left: 1px solid var(--ps-border-color);
 }
 
 .topbar-url-flush-input {
@@ -260,11 +293,18 @@ select.form-select,
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
-    color: #e5e7eb;
+    color: var(--ps-text-primary);
+    font-family: var(--bs-font-monospace) !important;
+    font-variant-numeric: tabular-nums;
     font-size: 0.8125rem;
     font-weight: 500;
     padding: 0 0.85rem;
     text-align: center;
+    text-overflow: ellipsis;
+}
+
+.topbar-url-flush-input:focus-visible {
+    box-shadow: inset 0 -2px 0 0 var(--ps-focus-ring) !important;
 }
 
 /* Flush Search Filter in Toolbar (Expands width smoothly on focus/active) */
@@ -272,7 +312,7 @@ select.form-select,
     height: 100%;
     display: flex;
     align-items: stretch;
-    background-color: #050505;
+    background-color: var(--ps-surface-input);
 }
 
 .filter-icon-addon {
@@ -290,7 +330,7 @@ select.form-select,
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
-    color: #e5e7eb;
+    color: var(--ps-text-primary);
     font-size: 0.8125rem;
     padding: 0 0.75rem 0 0;
     transition: width 0.22s cubic-bezier(0.2, 0, 0, 1);
@@ -300,7 +340,19 @@ select.form-select,
     width: 260px;
 }
 
+.filter-flush-input:focus-visible {
+    box-shadow: inset 0 -2px 0 0 var(--ps-focus-ring) !important;
+}
+
 .filter-flush-input::placeholder {
-    color: #6b7280;
+    color: var(--ps-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-brand-icon,
+    .portal-sidebar,
+    .filter-flush-input {
+        transition: none !important;
+    }
 }
 

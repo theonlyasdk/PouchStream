@@ -1,0 +1,507 @@
+/* Keep the fixed workspace inside the visible area, including display cutouts. */
+.portal-wrapper {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+        env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overscroll-behavior: none;
+}
+
+.portal-workspace,
+.portal-sidebar {
+    overscroll-behavior: contain;
+}
+
+#btnCloseFilter {
+    display: none;
+}
+
+#rowContextMenu {
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.portal-bottom-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(85dvh, 36rem);
+    margin: 0;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--ps-surface-card);
+    color: var(--bs-body-color);
+    border: 1px solid var(--ps-border-color);
+    border-bottom: 0;
+    border-radius: 0;
+    box-shadow: 0 -15px 35px rgba(0, 0, 0, 0.9);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.portal-bottom-sheet.is-dragging {
+    transition: none !important;
+}
+
+.portal-bottom-sheet::backdrop {
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-bottom-sheet {
+        transition: none;
+    }
+}
+
+.sheet-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.4rem 0.75rem 0.4rem 1rem;
+    background: var(--bs-body-bg);
+    border-bottom: 1px solid var(--bs-border-color);
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+.portal-bottom-sheet.is-dragging .sheet-header {
+    cursor: grabbing;
+}
+
+.sheet-header h2 {
+    margin: 0;
+    font-size: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.sheet-header .portal-header-btn {
+    flex: 0 0 44px;
+    height: 44px;
+    padding: 0;
+}
+
+#rowActionsSheet #rowContextMenu {
+    position: static;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+    animation: none;
+}
+
+.video-option-label {
+    display: none;
+}
+
+#videoOptionsList > .dropup {
+    flex-direction: column;
+    border-inline: 0 !important;
+}
+
+#videoOptionsList > .portal-header-btn,
+#videoOptionsList > .dropup > .portal-header-btn {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    border-inline: 0 !important;
+    border-bottom: 1px solid var(--bs-border-color);
+    background: transparent;
+}
+
+#videoOptionsList .portal-header-btn > span {
+    display: inline !important;
+}
+
+#videoOptionsList .dropdown-toggle::after {
+    margin-inline-start: auto;
+}
+
+#videoOptionsList .dropdown-menu {
+    position: static !important;
+    transform: none !important;
+    min-width: 0 !important;
+    width: 100%;
+    animation: none;
+}
+
+#videoOptionsList .video-volume-dropdown-menu {
+    height: auto !important;
+    padding: 0.75rem 1rem !important;
+    border-inline: 0 !important;
+    border-top: 0 !important;
+    background-color: rgba(255, 255, 255, 0.03) !important;
+}
+
+#videoOptionsList .video-volume-dropdown-menu > div {
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 0.75rem;
+    height: auto !important;
+    padding: 0 !important;
+}
+
+#videoOptionsList #btnVideoMuteToggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+}
+
+#videoOptionsList .volume-slider-vertical-container {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+}
+
+#videoOptionsList .volume-slider-vertical {
+    transform: none;
+    width: 100% !important;
+    height: 6px !important;
+}
+
+#videoOptionsList #lblVideoVolumePercent {
+    flex-shrink: 0;
+    min-width: 3.5ch;
+    text-align: right;
+    font-size: 0.75rem !important;
+}
+
+@media (max-width: 767px) {
+    #editorTopBar {
+        display: grid !important;
+        grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+        min-height: 44px;
+    }
+
+    #editorTopBar > :first-child {
+        display: contents !important;
+    }
+
+    #editorTopBar > :last-child {
+        grid-column: 2;
+        grid-row: 1;
+        min-width: 0;
+        margin-inline-start: 0 !important;
+        padding-inline: 0.5rem !important;
+    }
+
+    #editorTopBar .dropdown {
+        grid-column: 4;
+    }
+
+    #editorTopBar .dropdown-menu {
+        --bs-position: end;
+        min-width: min(300px, calc(100vw - 16px)) !important;
+    }
+
+    #btnEditorSave,
+    #btnCloseEditor,
+    #editorOptionsDropdown,
+    #videoTopBar .portal-header-btn,
+    .video-controls-bottom-bar .portal-header-btn {
+        width: 44px;
+        padding-inline: 0;
+    }
+
+    #btnEditorSave > span,
+    #editorOptionsDropdown > span,
+    #editorOptionsDropdown::after,
+    #editorModalPath {
+        display: none;
+    }
+
+    #editorMetrics {
+        margin-inline-start: auto;
+    }
+
+    #videoTopBar,
+    .video-controls-bottom-bar {
+        height: 44px;
+    }
+
+    #videoTopBar > div:has(#videoTitle) {
+        flex: 1;
+        min-width: 0;
+        margin-inline-start: 0 !important;
+        padding-inline: 0.5rem !important;
+    }
+
+    #btnVideoOptions {
+        flex-shrink: 0;
+        font-size: 1.5rem;
+    }
+
+    #videoTimeDisplay {
+        padding-inline: 0.5rem !important;
+        white-space: nowrap;
+    }
+}
+
+@media (pointer: coarse) {
+    button, a, [role="button"] {
+        touch-action: manipulation;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    input[type="text"], input[type="search"], select, textarea {
+        font-size: max(16px, 1em) !important;
+    }
+
+    td[data-name-cell] .star-btn {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .table-action-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .curtain-btn-group,
+    .modal-footer-flush {
+        height: 44px;
+    }
+}
+
+@media (max-width: 991px) {
+    /* The open drawer overlays the workspace and the backdrop intercepts outside taps. */
+    .portal-sidebar {
+        position: absolute;
+        inset: 0 auto 0 0;
+        z-index: 1080;
+        width: min(280px, 85%);
+        transition: transform 0.22s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .portal-sidebar {
+            transition: none;
+        }
+    }
+
+    .portal-body:has(> .portal-sidebar:not(.collapsed))::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1070;
+        background: rgba(0, 0, 0, 0.62);
+    }
+
+    .portal-sidebar .sidebar-link {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 767px) {
+    #portalToolbar:has(.filter-flush-container:focus-within) > :last-child,
+    #portalToolbar .filter-flush-container:focus-within {
+        flex: 1;
+        min-width: 0;
+    }
+
+    #portalToolbar .filter-flush-container:focus-within ~ * {
+        display: none !important;
+    }
+
+    #portalToolbar .filter-flush-container:focus-within .filter-flush-input {
+        flex: 1;
+        min-width: 0;
+        width: auto;
+    }
+
+    #portalToolbar .filter-flush-input::-webkit-search-cancel-button {
+        display: none;
+    }
+
+    #portalToolbar .filter-flush-container:focus-within #btnCloseFilter {
+        display: inline-flex;
+        min-width: 44px;
+    }
+
+    .portal-topbar > div,
+    .topbar-url-flush-container {
+        min-width: 0;
+    }
+
+    .portal-topbar .topbar-url-flush-container {
+        width: clamp(0px, calc(100vw - 295px), 180px) !important;
+    }
+
+    .topbar-url-flush-input {
+        width: 100%;
+        padding-inline: 0.4rem;
+    }
+
+    .portal-topbar .portal-header-btn {
+        min-width: 44px;
+        padding-inline: 0;
+    }
+
+    #breadcrumbWrapper nav {
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    #breadcrumbList {
+        flex-wrap: nowrap;
+        white-space: nowrap;
+    }
+
+    .portal-workspace .table-responsive {
+        overflow: visible;
+    }
+
+    #workspaceView[data-file-view="detailed"]:not(.video-gallery, .has-empty-state) .table-dense {
+        min-width: 720px;
+    }
+
+    #rowContextMenu .portal-context-menu-item {
+        min-height: 44px;
+        white-space: normal;
+    }
+
+    #bulkActionsBar {
+        position: relative;
+        bottom: auto;
+        flex-shrink: 0;
+    }
+
+    #bulkActionsBar.show {
+        height: 44px !important;
+        max-height: 44px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    #bulkActionsBar .portal-header-btn {
+        min-width: 44px;
+        padding-inline: 0.4rem;
+    }
+
+    #bulkActionsBar .portal-header-btn:not(#btnBulkCount) > span {
+        display: none;
+    }
+
+    .portal-statusbar {
+        gap: 0.5rem;
+        font-size: 0.75rem;
+    }
+}
+
+@media (min-width: 576px) and (max-width: 767px) {
+    #portalToolbar:has(.filter-flush-container:focus-within) #breadcrumbWrapper {
+        display: none !important;
+    }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+    #portalToolbar .filter-flush-container:focus-within #btnCloseFilter {
+        transition: opacity 140ms ease-out !important;
+
+        @starting-style {
+            opacity: 0;
+        }
+    }
+}
+
+@media (max-width: 479px) {
+    .portal-topbar .topbar-url-flush-container {
+        display: none !important;
+    }
+}
+
+@media (max-width: 575px) {
+    #contentSettingsView .settings-content {
+        padding: 1rem !important;
+    }
+
+    .settings-row-item:has(> select),
+    .settings-about .settings-row-item {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+    }
+
+    .settings-row-item > select {
+        width: 100% !important;
+        min-height: 44px;
+    }
+
+    .settings-about .settings-row-item {
+        gap: 0.2rem;
+        overflow-wrap: anywhere;
+    }
+
+    .settings-about .settings-row-item > span:first-child {
+        color: var(--bs-secondary-color);
+        font-size: 0.8125rem;
+    }
+
+    .stats-client-row {
+        flex-direction: column;
+        gap: 0.65rem;
+    }
+
+    .stats-client-actions {
+        align-self: flex-end;
+    }
+
+    #portalToolbar {
+        height: auto;
+        flex-direction: column;
+        position: relative;
+    }
+
+    #breadcrumbWrapper {
+        min-height: 32px;
+        margin-right: 0 !important;
+    }
+
+    #portalToolbar > :last-child {
+        min-height: 45px;
+        border-top: 1px solid var(--bs-border-color);
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    #portalToolbar .filter-flush-container {
+        flex: 1;
+        height: auto;
+        min-width: 0;
+    }
+
+    #portalToolbar .filter-flush-input,
+    #portalToolbar .filter-flush-input:focus {
+        width: 100%;
+        min-width: 72px;
+    }
+
+    #portalToolbar .portal-header-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding-inline: 0.35rem;
+    }
+
+    #portalToolbar .inline-curtain-container {
+        position: static;
+    }
+
+    #portalToolbar .inline-curtain-box {
+        right: 8px;
+        max-width: calc(100% - 16px);
+    }
+}
