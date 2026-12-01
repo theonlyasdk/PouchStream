@@ -203,12 +203,15 @@ export const UI = {
     updateSortIndicators() {
         ['name', 'type', 'size', 'lastModified'].forEach(field => {
             const indicator = document.getElementById(`sortIndicator${field.charAt(0).toUpperCase() + field.slice(1)}`);
+            const th = document.querySelector(`th.sortable-header[data-sort="${field}"]`);
             if (indicator) {
                 if (State.sortField === field) {
                     const iconName = State.sortOrder === 'asc' ? 'chevron-up' : 'chevron-down';
-                    indicator.innerHTML = `<ion-icon name="${iconName}"></ion-icon>`;
+                    indicator.innerHTML = `<ion-icon name="${iconName}" aria-hidden="true"></ion-icon>`;
+                    if (th) th.setAttribute('aria-sort', State.sortOrder === 'asc' ? 'ascending' : 'descending');
                 } else {
                     indicator.innerHTML = '';
+                    if (th) th.setAttribute('aria-sort', 'none');
                 }
             }
         });
@@ -230,6 +233,9 @@ export const UI = {
         }
 
         const items = State.getFilteredItems();
+        const isVideoGallery = State.activeCategory === 'video';
+        tbody.closest('.portal-workspace').classList.toggle('video-gallery', isVideoGallery);
+        this.renderFileEmptyState(items.length === 0);
         tbody.innerHTML = '';
         if (this._thumbObserver) {
             this._thumbObserver.disconnect();
@@ -242,19 +248,16 @@ export const UI = {
             trParent.className = 'cursor-pointer';
             trParent.setAttribute('data-is-parent', 'true');
             trParent.innerHTML = `
-                <td class="text-center text-secondary" style="width: 36px;">
-                    <ion-icon name="arrow-up"></ion-icon>
+                <td colspan="6" class="text-secondary fw-semibold">
+                    <ion-icon name="arrow-up" class="me-2" aria-hidden="true"></ion-icon>
+                    Parent Directory
                 </td>
-                <td colspan="4" class="text-secondary fw-semibold">
-                    .. (Parent Directory)
-                </td>
-                <td class="text-end" style="width: 160px;"></td>
             `;
 
             // Single click selects parent directory row (or navigates up when double-click nav is off)
             trParent.addEventListener('click', (e) => {
                 if (e.target.closest('.inline-rename-input') || e.target.closest('.table-action-group')) return;
-                if (!UI.isDoubleClickNav()) {
+                if (e.pointerType === 'touch' || !UI.isDoubleClickNav()) {
                     onNavigate(State.meta.parentPath || '');
                     return;
                 }
@@ -275,15 +278,7 @@ export const UI = {
         }
 
         if (items.length === 0) {
-            const emptyTr = document.createElement('tr');
-            emptyTr.className = 'empty-state-row';
-            emptyTr.innerHTML = `
-                <td colspan="6" class="text-center py-5 text-secondary border-0">
-                    <ion-icon name="folder-open" style="font-size: 1.6rem;" class="d-block mx-auto mb-2 text-muted"></ion-icon>
-                    <div class="small fw-semibold text-muted">No records match current filter</div>
-                </td>
-            `;
-            tbody.appendChild(emptyTr);
+            window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
             return;
         }
 
@@ -304,31 +299,36 @@ export const UI = {
             const dateStr = this.formatDate(item.lastModified);
             const typeStr = item.isDirectory ? 'Directory' : (item.extension ? item.extension.toUpperCase() : 'File');
 
-            const showThumb = State.activeCategory === 'video' && isVideo;
-            const thumbUrl = `/api/thumbnail?path=${encodeURIComponent(item.path)}&v=${item.lastModified || 0}-${item.size || 0}`;
+            const showThumb = isVideoGallery && isVideo;
+            tr.classList.toggle('video-card', showThumb);
+            const thumbUrl = `/api/thumbnail?path=${encodeURIComponent(item.path)}&w=640&v=${item.lastModified || 0}-${item.size || 0}`;
             const isFav = State.isFavorite(item.path);
             const nameMarkup = `
                     <span class="fw-bold text-body file-name-label">${this.escapeHtml(item.name)}</span>
-                    <button type="button" class="btn btn-sm p-0 border-0 bg-transparent ms-2 star-btn ${isFav ? 'is-fav' : ''}" data-star-path="${this.escapeHtml(item.path)}" title="${isFav ? 'Unstar' : 'Star'}">
-                        <ion-icon name="${isFav ? 'star' : 'star-outline'}" style="color:${isFav ? '#facc15' : '#6b7280'}; font-size:1rem;"></ion-icon>
+                    <button type="button" class="btn btn-sm p-0 border-0 bg-transparent ms-2 star-btn ${isFav ? 'is-fav' : ''}" data-star-path="${this.escapeHtml(item.path)}" title="${isFav ? 'Unstar' : 'Star'}" aria-label="${isFav ? 'Unstar' : 'Star'} ${this.escapeHtml(item.name)}" aria-pressed="${isFav ? 'true' : 'false'}">
+                        <ion-icon name="${isFav ? 'star' : 'star-outline'}" style="color:${isFav ? '#facc15' : '#6b7280'}; font-size:1rem;" aria-hidden="true"></ion-icon>
                     </button>`;
 
             tr.innerHTML = `
                 <td class="text-center p-0" style="width:36px; vertical-align:middle; cursor:pointer; padding-left:5.5px !important; padding-right:0 !important;" data-icon-cell>
                     <div style="width:22px; height:22px; display:flex; align-items:center; justify-content:center; margin:0 auto;">
-                        <ion-icon name="${iconName}" class="row-icon" style="color: ${iconColor}; font-size: 1.15rem; display:${isSelected ? 'none' : 'block'}; line-height:1;"></ion-icon>
-                        <input type="checkbox" class="form-check-input row-chk m-0" data-path="${this.escapeHtml(item.path)}" ${isSelected ? 'checked' : ''} style="display:${isSelected ? 'block' : 'none'}; cursor:pointer; width:16px; height:16px; margin:0;">
+                        ${showThumb ? '' : `<ion-icon name="${iconName}" class="row-icon" style="color: ${iconColor}; font-size: 1.15rem; display:${isSelected ? 'none' : 'block'}; line-height:1;"></ion-icon>`}
+                        <input type="checkbox" class="form-check-input row-chk m-0" aria-label="Select ${this.escapeHtml(item.name)}" data-path="${this.escapeHtml(item.path)}" ${isSelected ? 'checked' : ''} style="display:${isSelected ? 'block' : 'none'}; cursor:pointer; width:16px; height:16px; margin:0;">
                     </div>
                 </td>
                 <td class="text-truncate" style="max-width: 320px; padding-left:5.5px !important;" title="${this.escapeHtml(item.name)}" data-name-cell>
-                    ${showThumb ? `<div class="video-name-cell">
-                        <div class="video-thumb-frame" data-thumb-src="${this.escapeHtml(thumbUrl)}">
+                    ${showThumb ? `
+                        <button type="button" class="video-thumb-frame" data-thumb-src="${this.escapeHtml(thumbUrl)}" aria-label="Play ${this.escapeHtml(item.name)}">
                             <span class="video-thumb-shimmer" aria-hidden="true"></span>
-                            <ion-icon name="videocam" class="video-thumb-fallback" aria-hidden="true"></ion-icon>
+                            <ion-icon name="play" class="video-thumb-fallback" aria-hidden="true"></ion-icon>
                             <img class="video-thumb-img" alt="" decoding="async" loading="lazy">
-                        </div>
-                        <div class="video-name-text">${nameMarkup}</div>
-                    </div>` : nameMarkup}
+                        </button>
+                        <div class="video-name-text">${nameMarkup}</div>` : nameMarkup}
+                    <div class="file-summary-details text-secondary small">
+                        <span>${this.escapeHtml(typeStr)}</span>
+                        ${item.isDirectory ? '' : `<span>${sizeStr}</span>`}
+                        <span>${dateStr}</span>
+                    </div>
                 </td>
                 <td class="text-muted small text-nowrap" style="width: 100px;">
                     ${typeStr}
@@ -339,67 +339,56 @@ export const UI = {
                 <td class="tabular-nums text-muted small text-nowrap" style="width: 150px;">
                     ${dateStr}
                 </td>
-                <td class="text-end text-nowrap p-0" style="width: 175px;" onclick="event.stopPropagation()">
+                <td class="text-end text-nowrap p-0" style="width: 175px;" data-actions-cell>
                     <div class="table-action-group">
+                        <button type="button" class="table-action-btn file-more-btn" title="File actions" aria-label="Actions for ${this.escapeHtml(item.name)}" aria-controls="rowContextMenu" data-action="more">
+                            <span aria-hidden="true">⋯</span>
+                        </button>
                         ${isVideo ? `
-                            <button type="button" class="table-action-btn table-action-btn-primary" title="Stream Video" data-action="stream">
-                                <ion-icon name="play"></ion-icon>
+                            <button type="button" class="table-action-btn table-action-btn-primary" title="Stream Video" aria-label="Stream ${this.escapeHtml(item.name)}" data-action="stream">
+                                <ion-icon name="play" aria-hidden="true"></ion-icon>
                             </button>
                         ` : ''}
                         ${isAudio ? `
-                            <button type="button" class="table-action-btn table-action-btn-primary" title="Play Audio" data-action="play-audio">
-                                <ion-icon name="musical-notes"></ion-icon>
+                            <button type="button" class="table-action-btn table-action-btn-primary" title="Play Audio" aria-label="Play ${this.escapeHtml(item.name)}" data-action="play-audio">
+                                <ion-icon name="musical-notes" aria-hidden="true"></ion-icon>
                             </button>
                         ` : ''}
                         ${isPdf ? `
-                            <button type="button" class="table-action-btn table-action-btn-primary" title="Preview PDF" data-action="preview-pdf">
-                                <ion-icon name="document-text"></ion-icon>
+                            <button type="button" class="table-action-btn table-action-btn-primary" title="Preview PDF" aria-label="Preview PDF ${this.escapeHtml(item.name)}" data-action="preview-pdf">
+                                <ion-icon name="document-text" aria-hidden="true"></ion-icon>
                             </button>
                         ` : ''}
                         ${isImage ? `
-                            <button type="button" class="table-action-btn table-action-btn-primary" title="Preview Picture" data-action="preview-image">
-                                <ion-icon name="eye"></ion-icon>
+                            <button type="button" class="table-action-btn table-action-btn-primary" title="Preview Image" aria-label="Preview ${this.escapeHtml(item.name)}" data-action="preview-image">
+                                <ion-icon name="eye" aria-hidden="true"></ion-icon>
                             </button>
                         ` : ''}
                         ${isEditable ? `
-                            <button type="button" class="table-action-btn" title="Edit in Editor" data-action="edit">
-                                <ion-icon name="create"></ion-icon>
+                            <button type="button" class="table-action-btn" title="Edit in Editor" aria-label="Edit ${this.escapeHtml(item.name)}" data-action="edit">
+                                <ion-icon name="create" aria-hidden="true"></ion-icon>
                             </button>
                         ` : ''}
                         ${item.isDirectory ? `
-                            <a href="/api/zip?path=${encodeURIComponent(item.path)}" class="table-action-btn" title="Download Folder as ZIP">
-                                <ion-icon name="archive"></ion-icon>
+                            <a href="/api/zip?path=${encodeURIComponent(item.path)}" class="table-action-btn" title="Download Folder as ZIP" aria-label="Download ${this.escapeHtml(item.name)} as ZIP">
+                                <ion-icon name="archive" aria-hidden="true"></ion-icon>
                             </a>
                         ` : `
-                            <a href="/api/stream?path=${encodeURIComponent(item.path)}&download=true" class="table-action-btn" title="Download File">
-                                <ion-icon name="download"></ion-icon>
+                            <a href="/api/stream?path=${encodeURIComponent(item.path)}&download=true" class="table-action-btn" title="Download File" aria-label="Download ${this.escapeHtml(item.name)}">
+                                <ion-icon name="download" aria-hidden="true"></ion-icon>
                             </a>
                         `}
-                        <button type="button" class="table-action-btn" title="Rename" data-action="rename">
-                            <ion-icon name="pencil"></ion-icon>
+                        <button type="button" class="table-action-btn" title="Rename" aria-label="Rename ${this.escapeHtml(item.name)}" data-action="rename">
+                            <ion-icon name="pencil" aria-hidden="true"></ion-icon>
                         </button>
-                        <button type="button" class="table-action-btn table-action-btn-danger" title="Delete" data-action="delete">
-                            <ion-icon name="trash"></ion-icon>
+                        <button type="button" class="table-action-btn table-action-btn-danger" title="Delete" aria-label="Delete ${this.escapeHtml(item.name)}" data-action="delete">
+                            <ion-icon name="trash" aria-hidden="true"></ion-icon>
                         </button>
                     </div>
                 </td>
             `;
 
-            // Rigid checkbox system: row click NEVER changes selection
-            // Selection only via icon/checkbox. Single click on folder still navigates if double-click nav is off.
-            tr.addEventListener('click', (e) => {
-                if (e.target.closest('.inline-rename-input') || e.target.closest('.table-action-group') || e.target.closest('[data-icon-cell]')) return;
-
-                if (item.isDirectory && !UI.isDoubleClickNav()) {
-                    onNavigate(item.path);
-                }
-                // For files and for rigid mode: do NOT touch State.selectedPaths
-            });
-
-            // Double click opens item
-            tr.addEventListener('dblclick', (e) => {
-                if (e.target.closest('.inline-rename-input') || e.target.closest('.table-action-group')) return;
-
+            const openItem = () => {
                 if (item.isDirectory) {
                     onNavigate(item.path);
                 } else if (isVideo) {
@@ -412,6 +401,17 @@ export const UI = {
                     if (onPreviewImage) onPreviewImage(item.path, item.name);
                 } else if (isEditable) {
                     onEdit(item.path, item.name);
+                }
+            };
+            const isRowControl = (event) => event.target.closest('button, input, [data-icon-cell], .table-action-group');
+            tr.addEventListener('click', (event) => {
+                if (!isRowControl(event) && (event.pointerType === 'touch' || (item.isDirectory && !UI.isDoubleClickNav()))) {
+                    openItem();
+                }
+            });
+            tr.addEventListener('dblclick', (event) => {
+                if (!isRowControl(event)) {
+                    openItem();
                 }
             });
 
@@ -427,6 +427,21 @@ export const UI = {
             });
 
             // Action button delegates
+            const actionsCell = tr.querySelector('[data-actions-cell]');
+            if (actionsCell) actionsCell.addEventListener('click', (e) => e.stopPropagation());
+
+            const thumbnail = tr.querySelector('.video-thumb-frame');
+            if (thumbnail) thumbnail.addEventListener('click', openItem);
+
+            const btnMore = tr.querySelector('[data-action="more"]');
+            btnMore.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const bounds = btnMore.getBoundingClientRect();
+                if (onContextMenu) {
+                    onContextMenu({ clientX: bounds.right, clientY: bounds.bottom, anchor: btnMore }, item);
+                }
+            });
+
             const btnStream = tr.querySelector('[data-action="stream"]');
             if (btnStream) btnStream.addEventListener('click', () => onPlay(item.path, item.name));
 
@@ -508,6 +523,8 @@ export const UI = {
                     // build inner with ring for burst
                     starBtn.innerHTML = `<span class="fav-ring"></span><ion-icon name="${nowFav ? 'star' : 'star-outline'}" style="color:${nowFav ? '#facc15' : '#6b7280'}; font-size:1rem;"></ion-icon>`;
                     starBtn.title = nowFav ? 'Unstar' : 'Star';
+                    starBtn.setAttribute('aria-label', `${nowFav ? 'Unstar' : 'Star'} ${item.name}`);
+                    starBtn.setAttribute('aria-pressed', nowFav ? 'true' : 'false');
                     // particle burst + pop only when favouriting
                     if (nowFav) {
                         const rect = starBtn.getBoundingClientRect();
@@ -548,6 +565,27 @@ export const UI = {
         this.setupVideoThumbnails(tbody);
         // notify bulk bar
         window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
+    },
+
+    renderFileEmptyState(isEmpty) {
+        const emptyState = document.getElementById('fileEmptyState');
+        emptyState.closest('.portal-workspace').classList.toggle('has-empty-state', isEmpty);
+        emptyState.classList.toggle('d-none', !isEmpty);
+        if (!isEmpty) return;
+
+        const categoryMessages = {
+            favorites: ['star-outline', 'No starred files in this folder.'],
+            recent: ['time', 'No recently opened files in this folder.'],
+            video: ['videocam', 'No videos in this folder.'],
+            document: ['document-text', 'No documents in this folder.'],
+            image: ['image', 'No images in this folder.'],
+            audio: ['musical-notes', 'No audio files in this folder.']
+        };
+        const [icon, message] = State.filterQuery.trim()
+            ? ['search', 'No files found. Try a different search.']
+            : categoryMessages[State.activeCategory] || ['folder-open', 'This folder is empty.'];
+        emptyState.querySelector('ion-icon').name = icon;
+        emptyState.lastElementChild.textContent = message;
     },
 
     setupVideoThumbnails(tbody) {
@@ -733,6 +771,49 @@ export const UI = {
             const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
             modal.show();
         }
+    },
+
+    confirmAction({ title = 'Confirm Action', message = '', confirmText = 'Confirm', variant = 'danger' } = {}) {
+        const modalEl = document.getElementById('confirmActionModal');
+        const titleEl = document.getElementById('confirmActionTitle');
+        const msgEl = document.getElementById('confirmActionMessage');
+        const btnConfirm = document.getElementById('btnConfirmAction');
+        if (!modalEl || !btnConfirm || !window.bootstrap || !window.bootstrap.Modal) {
+            return Promise.resolve(window.confirm(message || title));
+        }
+
+        if (titleEl) {
+            titleEl.textContent = title;
+            titleEl.className = `modal-title fs-6 text-${variant === 'warning' ? 'warning' : variant === 'primary' ? 'primary' : 'danger'}`;
+        }
+        if (msgEl) msgEl.textContent = message;
+        btnConfirm.textContent = confirmText;
+        btnConfirm.className = `btn btn-sm btn-${variant}`;
+
+        return new Promise((resolve) => {
+            const modal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+            let settled = false;
+            const cleanup = () => {
+                btnConfirm.removeEventListener('click', onConfirm);
+                modalEl.removeEventListener('hidden.bs.modal', onHidden);
+            };
+            const onConfirm = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                modal.hide();
+                resolve(true);
+            };
+            const onHidden = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                resolve(false);
+            };
+            btnConfirm.addEventListener('click', onConfirm);
+            modalEl.addEventListener('hidden.bs.modal', onHidden);
+            modal.show();
+        });
     },
 
     escapeHtml(str) {

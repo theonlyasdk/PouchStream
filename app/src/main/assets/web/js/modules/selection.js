@@ -29,6 +29,7 @@ export function setupDragSelection() {
     workspace.addEventListener('mousedown', (e) => {
         // Only trigger on primary (left) button click
         if (e.button !== 0) return;
+        if (e.target.closest('.file-empty-state')) return;
 
         // Rigid mode: ignore any row-click selection; only icon/checkbox changes selection
         // Don't trigger marquee when clicking buttons, inputs, links, or action groups / icon cells
@@ -124,7 +125,7 @@ export function setupDragSelection() {
     document.addEventListener('mousedown', (e) => {
         if (State.selectedPaths.size === 0) return;
         // Ignore clicks inside table, bulk bar, header checkbox, context menu, or icon cell
-        if (e.target.closest('#fileTableBody') || e.target.closest('#bulkActionsBar') || e.target.closest('#chkSelectAll') || e.target.closest('.portal-context-menu') || e.target.closest('[data-icon-cell]')) {
+        if (e.target.closest('#fileTableBody, #bulkActionsBar, #chkSelectAll, .portal-context-menu, .file-empty-state, [data-icon-cell]')) {
             return;
         }
         // Ignore clicks on toolbar / search while still strict: clicking workspace empty already handled, this covers sidebar/topbar/outside
@@ -263,7 +264,8 @@ export function setupKeyboardNavigation(options = {}) {
             }
             UI.updateSelectionUI();
             window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
-            targetRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            targetRow.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
         } else if (isUp) {
             e.preventDefault();
             let prevIndex = currentIndex - 1;
@@ -282,7 +284,8 @@ export function setupKeyboardNavigation(options = {}) {
             }
             UI.updateSelectionUI();
             window.dispatchEvent(new CustomEvent('pouch:selectionChanged'));
-            targetRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            targetRow.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
         }
     });
 }

@@ -168,6 +168,8 @@ export function setupUploadDialog(options = {}) {
                 if (navigateTo) navigateTo(State.currentPath, true);
             } catch (e) {
                 UI.showToast('Upload Error', e.message, 'danger');
+                if (uploadStatusText) uploadStatusText.textContent = 'Upload failed';
+                if (uploadProgressBar) uploadProgressBar.classList.remove('progress-bar-animated');
                 if (btnConfirmUpload) btnConfirmUpload.disabled = false;
             }
         });

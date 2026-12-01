@@ -170,17 +170,29 @@ export function setupBulkActions(options = {}) {
 
     if (btnDelete) {
         btnDelete.addEventListener('click', async () => {
+            if (btnDelete.disabled) return;
             const sel = [...State.selectedPaths];
             if (sel.length === 0) return;
-            if (!confirm(`Delete ${sel.length} item(s)? This cannot be undone.`)) return;
+            const confirmed = await UI.confirmAction({
+                title: 'Confirm Bulk Delete',
+                message: `Delete ${sel.length} item(s)? This cannot be undone.`,
+                confirmText: 'Delete',
+                variant: 'danger'
+            });
+            if (!confirmed) return;
+            btnDelete.disabled = true;
             let ok = 0, fail = 0;
-            for (const p of sel) {
-                try {
-                    await Api.deleteItem(p);
-                    ok++;
-                } catch {
-                    fail++;
+            try {
+                for (const p of sel) {
+                    try {
+                        await Api.deleteItem(p);
+                        ok++;
+                    } catch {
+                        fail++;
+                    }
                 }
+            } finally {
+                btnDelete.disabled = false;
             }
             UI.showToast('Bulk Delete', `${ok} deleted${fail ? `, ${fail} failed` : ''}`, fail ? 'danger' : 'success');
             State.clearSelection();
@@ -190,32 +202,9 @@ export function setupBulkActions(options = {}) {
     }
 
     if (btnMove) {
-        btnMove.addEventListener('click', async () => {
-            const sel = [...State.selectedPaths];
-            if (sel.length === 0) return;
-            const dest = prompt(`Move ${sel.length} item(s) to folder (relative path, empty = root):`, State.currentPath || '');
-            if (dest === null) return;
-            const target = (dest || '').trim().replace(/^\/+|\/+$/g, '');
-            let ok = 0, fail = 0;
-            for (const p of sel) {
-                const name = p.split('/').pop();
-                const newPath = target ? `${target}/${name}` : name;
-                try {
-                    if (p === newPath) {
-                        ok++;
-                        continue;
-                    }
-                    await Api.renameItem(p, name);
-                    if (target !== State.currentPath) {
-                        UI.showToast('Move', 'Cross-folder move not yet supported on server — file renamed in place', 'warning');
-                    }
-                    ok++;
-                } catch {
-                    fail++;
-                }
-            }
-            UI.showToast('Bulk Move', `${ok} moved${fail ? `, ${fail} failed` : ''}`, fail ? 'danger' : 'success');
-            if (navigateTo) navigateTo(State.currentPath, true);
+        btnMove.addEventListener('click', () => {
+            if (btnMove.disabled) return;
+            UI.showToast('Move Unavailable', 'Cross-folder move is not yet supported on the server.', 'warning');
         });
     }
 }
@@ -223,14 +212,23 @@ export function setupBulkActions(options = {}) {
 export function setupKeyboardHelp() {
     const overlay = document.getElementById('keyboardHelpOverlay');
     const btnClose = document.getElementById('btnCloseHelp');
+    let previousFocus = null;
     const toggle = (show) => {
         if (!overlay) return;
         if (show) {
+            previousFocus = document.activeElement;
             overlay.classList.remove('d-none');
             overlay.classList.add('d-flex');
+            overlay.setAttribute('aria-hidden', 'false');
+            if (btnClose) btnClose.focus();
         } else {
             overlay.classList.add('d-none');
             overlay.classList.remove('d-flex');
+            overlay.setAttribute('aria-hidden', 'true');
+            if (previousFocus && typeof previousFocus.focus === 'function') {
+                previousFocus.focus();
+                previousFocus = null;
+            }
         }
     };
 

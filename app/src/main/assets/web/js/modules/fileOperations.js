@@ -14,9 +14,28 @@ export function initFileOperations(ctx = {}) {
 
     const btnConfirmRename = document.getElementById('btnConfirmRename');
     const inputRename = document.getElementById('inputRename');
+    const renameModalEl = document.getElementById('renameModal');
     if (btnConfirmRename && inputRename && !btnConfirmRename.dataset.init) {
         btnConfirmRename.dataset.init = 'true';
+        if (renameModalEl) {
+            renameModalEl.addEventListener('shown.bs.modal', () => {
+                inputRename.focus();
+                const dotIndex = inputRename.value.lastIndexOf('.');
+                if (dotIndex > 0) {
+                    inputRename.setSelectionRange(0, dotIndex);
+                } else {
+                    inputRename.select();
+                }
+            });
+        }
+        inputRename.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                btnConfirmRename.click();
+            }
+        });
         btnConfirmRename.addEventListener('click', async () => {
+            if (btnConfirmRename.disabled) return;
             const newName = inputRename.value.trim();
             if (!newName || !pendingRenamePath) return;
 
@@ -28,6 +47,7 @@ export function initFileOperations(ctx = {}) {
                 newPath = `${State.currentPath}/${newName}`;
             }
 
+            btnConfirmRename.disabled = true;
             try {
                 await Api.renameItem(pendingRenamePath, newName);
                 if (_context.renameModalInstance) _context.renameModalInstance.hide();
@@ -38,6 +58,8 @@ export function initFileOperations(ctx = {}) {
                 if (_context.navigateTo) _context.navigateTo(State.currentPath, true);
             } catch (e) {
                 UI.showToast('Rename Failed', e.message, 'danger');
+            } finally {
+                btnConfirmRename.disabled = false;
             }
         });
     }
@@ -46,8 +68,9 @@ export function initFileOperations(ctx = {}) {
     if (btnConfirmDelete && !btnConfirmDelete.dataset.init) {
         btnConfirmDelete.dataset.init = 'true';
         btnConfirmDelete.addEventListener('click', async () => {
-            if (!pendingDeletePath) return;
+            if (btnConfirmDelete.disabled || !pendingDeletePath) return;
             const deletedPath = pendingDeletePath;
+            btnConfirmDelete.disabled = true;
             try {
                 await Api.deleteItem(deletedPath);
                 if (_context.deleteModalInstance) _context.deleteModalInstance.hide();
@@ -58,6 +81,8 @@ export function initFileOperations(ctx = {}) {
                 if (_context.navigateTo) _context.navigateTo(State.currentPath, true);
             } catch (e) {
                 UI.showToast('Delete Failed', e.message, 'danger');
+            } finally {
+                btnConfirmDelete.disabled = false;
             }
         });
     }

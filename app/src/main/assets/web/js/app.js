@@ -27,7 +27,7 @@ let deleteModalInstance = null;
 window.addEventListener('error', (event) => {
     console.error('JavaScript Error:', event.message, 'at', event.filename, ':', event.lineno);
     if (UI && typeof UI.showToast === 'function') {
-        UI.showToast('Runtime Notice', event.message, 'warning');
+        UI.showToast('Runtime Notice', 'An unexpected interface error occurred.', 'warning');
     }
 });
 
@@ -257,8 +257,21 @@ async function loadServerInfo() {
             const totalGb = (info.storage.totalBytes / (1024 * 1024 * 1024)).toFixed(1);
             storageCapacity.textContent = `${freeGb} GB free of ${totalGb} GB`;
         }
+
+        const statusState = document.getElementById('statusServerState');
+        if (statusState) {
+            statusState.textContent = 'Server Active';
+        }
     } catch (e) {
         console.warn('Could not load server metadata:', e);
+        const urlBadge = document.getElementById('topbarServerUrl');
+        if (urlBadge && 'value' in urlBadge && urlBadge.value === 'Connecting...') {
+            urlBadge.value = window.location.origin;
+        }
+        const statusState = document.getElementById('statusServerState');
+        if (statusState) {
+            statusState.textContent = 'Connection Issue';
+        }
     }
 }
 
@@ -285,9 +298,13 @@ async function navigateTo(path, silent = false, pushHistory = true) {
         const btnSettings = document.getElementById('btnSidebarSettings');
         if (btnSettings && btnSettings.classList.contains('active')) {
             btnSettings.classList.remove('active');
+            btnSettings.removeAttribute('aria-current');
             const fallbackCat = State.activeCategory || 'all';
             const catLink = document.querySelector(`.sidebar-link[data-category="${fallbackCat}"]`) || document.querySelector('.sidebar-link[data-category="all"]');
-            if (catLink) catLink.classList.add('active');
+            if (catLink) {
+                catLink.classList.add('active');
+                catLink.setAttribute('aria-current', 'page');
+            }
             try { localStorage.setItem('app.sidebar:active_option', fallbackCat); } catch (_) {}
         }
         Editor.close();
@@ -367,6 +384,7 @@ function setTableLoading(isLoading) {
 function setTableError(msg) {
     const tbody = document.getElementById('fileTableBody');
     if (!tbody) return;
+    UI.renderFileEmptyState(false);
     tbody.innerHTML = `
         <tr>
             <td colspan="6" class="text-center py-5 text-danger">
@@ -436,58 +454,23 @@ function setupSidebar() {
     const sidebar = document.getElementById('portalSidebar');
 
     if (btnToggle && sidebar) {
-        // Auto-collapse sidebar on initial page boot when viewport is mobile (< 768px)
-        try {
-            const isMobile = window.innerWidth < 768;
-            if (isMobile) {
-                sidebar.classList.add('collapsed');
-            } else {
-                const isCollapsed = (localStorage.getItem('app.sidebar:collapsed') || localStorage.getItem('pouchstream_sidebar_collapsed')) === 'true';
-                if (isCollapsed) {
-                    sidebar.classList.add('collapsed');
-                }
-            }
-        } catch (_) {}
-
-        btnToggle.addEventListener('click', (e) => {
-            e.stopPropagation();
-            sidebar.classList.toggle('collapsed');
-            const collapsed = sidebar.classList.contains('collapsed');
-            try {
-                localStorage.setItem('app.sidebar:collapsed', collapsed ? 'true' : 'false');
-            } catch (_) {}
-        });
-
-        // Allow tapping outside to collapse on mobile
-        document.addEventListener('click', (e) => {
-            if (window.innerWidth < 768 && !sidebar.classList.contains('collapsed')) {
-                if (!sidebar.contains(e.target) && !btnToggle.contains(e.target)) {
-                    sidebar.classList.add('collapsed');
-                }
-            }
-        });
-
-        // Allow tapping on mobile links inside sidebar to collapse
-        sidebar.addEventListener('click', (e) => {
-            if (window.innerWidth < 768 && e.target.closest('a, button')) {
-                sidebar.classList.add('collapsed');
-            }
-        });
-
-        // Auto-collapse if resized from desktop to mobile viewport
-        let lastWidth = window.innerWidth;
-        window.addEventListener('resize', () => {
-            const currentWidth = window.innerWidth;
-            if (lastWidth >= 768 && currentWidth < 768) {
-                sidebar.classList.add('collapsed');
-            }
-            lastWidth = currentWidth;
-        });
+        setupSidebarToggle(btnToggle, sidebar);
     }
 
     const links = document.querySelectorAll('.sidebar-link[data-category]');
     const btnSettings = document.getElementById('btnSidebarSettings');
     const btnMovieMode = document.getElementById('btnSidebarMovieMode');
+
+    const setActiveSidebarLink = (targetLink) => {
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            l.classList.remove('active');
+            l.removeAttribute('aria-current');
+        });
+        if (targetLink) {
+            targetLink.classList.add('active');
+            targetLink.setAttribute('aria-current', 'page');
+        }
+    };
 
     // Restore last chosen option in sidebar
     let savedOption = 'all';
@@ -496,31 +479,22 @@ function setupSidebar() {
     } catch (_) {}
 
     if (savedOption === 'settings') {
-        links.forEach(l => l.classList.remove('active'));
-        if (btnSettings) btnSettings.classList.add('active');
-        if (btnMovieMode) btnMovieMode.classList.remove('active');
+        setActiveSidebarLink(btnSettings);
     } else if (savedOption === 'movie-mode') {
-        links.forEach(l => l.classList.remove('active'));
-        if (btnSettings) btnSettings.classList.remove('active');
-        if (btnMovieMode) btnMovieMode.classList.add('active');
+        setActiveSidebarLink(btnMovieMode);
     } else {
         State.activeCategory = savedOption;
-        let matched = false;
+        let matchedLink = null;
         links.forEach(l => {
             if (l.getAttribute('data-category') === savedOption) {
-                l.classList.add('active');
-                matched = true;
-            } else {
-                l.classList.remove('active');
+                matchedLink = l;
             }
         });
-        if (!matched) {
-            const allLink = document.querySelector('.sidebar-link[data-category="all"]');
-            if (allLink) allLink.classList.add('active');
+        if (!matchedLink) {
+            matchedLink = document.querySelector('.sidebar-link[data-category="all"]');
             State.activeCategory = 'all';
         }
-        if (btnSettings) btnSettings.classList.remove('active');
-        if (btnMovieMode) btnMovieMode.classList.remove('active');
+        setActiveSidebarLink(matchedLink);
     }
 
     links.forEach(link => {
@@ -553,10 +527,7 @@ function setupSidebar() {
             }
             closeSettingsView();
             closeMovieModeView();
-            links.forEach(l => l.classList.remove('active'));
-            if (btnSettings) btnSettings.classList.remove('active');
-            if (btnMovieMode) btnMovieMode.classList.remove('active');
-            link.classList.add('active');
+            setActiveSidebarLink(link);
             const cat = link.getAttribute('data-category') || 'all';
             State.activeCategory = cat;
             try {
@@ -570,9 +541,7 @@ function setupSidebar() {
         btnSettings.addEventListener('click', (e) => {
             e.preventDefault();
             closeMovieModeView();
-            links.forEach(l => l.classList.remove('active'));
-            if (btnMovieMode) btnMovieMode.classList.remove('active');
-            btnSettings.classList.add('active');
+            setActiveSidebarLink(btnSettings);
             try {
                 localStorage.setItem('app.sidebar:active_option', 'settings');
             } catch (_) {}
@@ -584,9 +553,7 @@ function setupSidebar() {
         btnMovieMode.addEventListener('click', (e) => {
             e.preventDefault();
             closeSettingsView();
-            links.forEach(l => l.classList.remove('active'));
-            if (btnSettings) btnSettings.classList.remove('active');
-            btnMovieMode.classList.add('active');
+            setActiveSidebarLink(btnMovieMode);
             try {
                 localStorage.setItem('app.sidebar:active_option', 'movie-mode');
             } catch (_) {}
@@ -599,10 +566,7 @@ function setupSidebar() {
         const restoreSidebarAfterMovieMode = () => {
             const fallbackCat = State.activeCategory || 'all';
             const catLink = document.querySelector(`.sidebar-link[data-category="${fallbackCat}"]`) || document.querySelector('.sidebar-link[data-category="all"]');
-            links.forEach(l => l.classList.remove('active'));
-            if (catLink) catLink.classList.add('active');
-            if (btnSettings) btnSettings.classList.remove('active');
-            if (btnMovieMode) btnMovieMode.classList.remove('active');
+            setActiveSidebarLink(catLink);
             try {
                 localStorage.setItem('app.sidebar:active_option', fallbackCat);
             } catch (_) {}
@@ -616,15 +580,54 @@ function setupSidebar() {
             closeSettingsView();
             const fallbackCat = State.activeCategory || 'all';
             const catLink = document.querySelector(`.sidebar-link[data-category="${fallbackCat}"]`) || document.querySelector('.sidebar-link[data-category="all"]');
-            links.forEach(l => l.classList.remove('active'));
-            if (catLink) catLink.classList.add('active');
-            if (btnSettings) btnSettings.classList.remove('active');
+            setActiveSidebarLink(catLink);
             try {
                 localStorage.setItem('app.sidebar:active_option', fallbackCat);
             } catch (_) {}
         });
     }
 }
+
+function setupSidebarToggle(button, sidebar) {
+    const compact = window.matchMedia('(max-width: 991px)');
+    let desktopCollapsed = false;
+    try {
+        desktopCollapsed = (localStorage.getItem('app.sidebar:collapsed')
+            || localStorage.getItem('pouchstream_sidebar_collapsed')) === 'true';
+    } catch (_) {}
+
+    const setCollapsed = (collapsed) => {
+        sidebar.classList.toggle('collapsed', collapsed);
+        button.setAttribute('aria-expanded', String(!collapsed));
+    };
+    const reset = () => setCollapsed(compact.matches || desktopCollapsed);
+    reset();
+    compact.addEventListener('change', reset);
+
+    button.addEventListener('click', () => {
+        const collapsed = !sidebar.classList.contains('collapsed');
+        setCollapsed(collapsed);
+        if (!compact.matches) {
+            desktopCollapsed = collapsed;
+            try {
+                localStorage.setItem('app.sidebar:collapsed', String(collapsed));
+            } catch (_) {}
+        }
+    });
+    document.addEventListener('click', (event) => {
+        if (!compact.matches || button.contains(event.target)) return;
+        if (!sidebar.contains(event.target) || event.target.closest('a, button')) {
+            setCollapsed(true);
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && compact.matches && !sidebar.classList.contains('collapsed')) {
+            setCollapsed(true);
+            button.focus();
+        }
+    });
+}
+
 function setupToolbar() {
     const searchInput = document.getElementById('searchInput');
     if (searchInput) {
@@ -632,6 +635,7 @@ function setupToolbar() {
             State.filterQuery = e.target.value;
             renderActiveTable();
         });
+        setupMobileFilter(searchInput);
     }
 
     const btnRefresh = document.getElementById('btnToolbarRefresh');
@@ -654,32 +658,68 @@ function setupToolbar() {
     }
 }
 
+function setupMobileFilter(input) {
+    const filter = input.closest('.filter-flush-container');
+    const close = document.getElementById('btnCloseFilter');
+    const compact = window.matchMedia('(max-width: 767px)');
+
+    const closeFilter = () => {
+        input.blur();
+        close.blur();
+        input.value = '';
+        input.dispatchEvent(new Event('input'));
+    };
+    // Keep touch browsers from collapsing the filter before the close click fires.
+    close.addEventListener('pointerdown', (event) => event.preventDefault());
+    close.addEventListener('click', closeFilter);
+    filter.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && compact.matches) {
+            event.preventDefault();
+            closeFilter();
+        }
+    });
+}
+
 function setupTableSorting() {
     const headers = document.querySelectorAll('.sortable-header[data-sort]');
     headers.forEach(th => {
-        th.addEventListener('click', () => {
+        const triggerSort = () => {
             const field = th.getAttribute('data-sort');
             State.setSort(field);
             renderActiveTable();
+        };
+        th.addEventListener('click', triggerSort);
+        th.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                triggerSort();
+            }
         });
     });
 }
 
 /* Curtain Popover Helper with Opening and 100ms Linear Fade Out Closing Animations */
-function toggleCurtain(boxEl, show) {
+function toggleCurtain(boxEl, show, restoreFocus = false) {
+    const toggleBtn = boxEl && boxEl.id ? document.querySelector(`[aria-controls="${boxEl.id}"]`) : null;
     if (show) {
         boxEl.classList.remove('d-none', 'closing');
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
         const input = boxEl.querySelector('input');
         if (input) {
             input.value = '';
             setTimeout(() => input.focus(), 50);
         }
     } else {
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
         if (boxEl.classList.contains('d-none')) return;
+        const hadFocus = boxEl.contains(document.activeElement);
         boxEl.classList.add('closing');
         setTimeout(() => {
             boxEl.classList.add('d-none');
             boxEl.classList.remove('closing');
+            if (restoreFocus && hadFocus && toggleBtn) {
+                toggleBtn.focus();
+            }
         }, 100);
     }
 }
@@ -706,19 +746,27 @@ function setupInlinePopovers() {
         });
 
         if (btnCancelFolder) {
-            btnCancelFolder.addEventListener('click', () => toggleCurtain(curtainFolder, false));
+            btnCancelFolder.addEventListener('click', () => toggleCurtain(curtainFolder, false, true));
         }
 
         const handleCreateFolder = async () => {
+            if (btnConfirmFolder && btnConfirmFolder.disabled) return;
             const name = (inputFolder ? inputFolder.value : '').trim();
-            if (!name) return;
+            if (!name) {
+                UI.showToast('Validation', 'Please enter a folder name.', 'warning');
+                if (inputFolder) inputFolder.focus();
+                return;
+            }
+            if (btnConfirmFolder) btnConfirmFolder.disabled = true;
             try {
                 await Api.createFolder(State.currentPath, name);
-                toggleCurtain(curtainFolder, false);
+                toggleCurtain(curtainFolder, false, true);
                 UI.showToast('Directory Created', `Created folder "${name}"`, 'success');
                 navigateTo(State.currentPath, true);
             } catch (e) {
                 UI.showToast('Action Failed', e.message, 'danger');
+            } finally {
+                if (btnConfirmFolder) btnConfirmFolder.disabled = false;
             }
         };
 
@@ -726,7 +774,7 @@ function setupInlinePopovers() {
         if (inputFolder) {
             inputFolder.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') handleCreateFolder();
-                if (e.key === 'Escape') toggleCurtain(curtainFolder, false);
+                if (e.key === 'Escape') toggleCurtain(curtainFolder, false, true);
             });
         }
     }
@@ -740,12 +788,18 @@ function setupInlinePopovers() {
         });
 
         if (btnCancelFile) {
-            btnCancelFile.addEventListener('click', () => toggleCurtain(curtainFile, false));
+            btnCancelFile.addEventListener('click', () => toggleCurtain(curtainFile, false, true));
         }
 
         const handleCreateFile = async () => {
+            if (btnConfirmFile && btnConfirmFile.disabled) return;
             const name = (inputFile ? inputFile.value : '').trim();
-            if (!name) return;
+            if (!name) {
+                UI.showToast('Validation', 'Please enter a file name.', 'warning');
+                if (inputFile) inputFile.focus();
+                return;
+            }
+            if (btnConfirmFile) btnConfirmFile.disabled = true;
             try {
                 await Api.createFile(State.currentPath, name);
                 toggleCurtain(curtainFile, false);
@@ -755,6 +809,8 @@ function setupInlinePopovers() {
                 Editor.open(fullPath, name);
             } catch (e) {
                 UI.showToast('Action Failed', e.message, 'danger');
+            } finally {
+                if (btnConfirmFile) btnConfirmFile.disabled = false;
             }
         };
 
@@ -762,17 +818,17 @@ function setupInlinePopovers() {
         if (inputFile) {
             inputFile.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') handleCreateFile();
-                if (e.key === 'Escape') toggleCurtain(curtainFile, false);
+                if (e.key === 'Escape') toggleCurtain(curtainFile, false, true);
             });
         }
     }
 
     // Close curtains on click outside
     document.addEventListener('click', (e) => {
-        if (curtainFolder && !curtainFolder.contains(e.target) && e.target !== btnToggleFolder) {
+        if (curtainFolder && !curtainFolder.contains(e.target) && (!btnToggleFolder || !btnToggleFolder.contains(e.target))) {
             toggleCurtain(curtainFolder, false);
         }
-        if (curtainFile && !curtainFile.contains(e.target) && e.target !== btnToggleFile) {
+        if (curtainFile && !curtainFile.contains(e.target) && (!btnToggleFile || !btnToggleFile.contains(e.target))) {
             toggleCurtain(curtainFile, false);
         }
     });

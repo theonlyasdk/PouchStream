@@ -14,6 +14,7 @@ let _onPollingRateChange = null;
 export function setupSettingsPage(options = {}) {
     _onPollingRateChange = options.onPollingRateChange;
     initStatsMonitor();
+    setupFileBrowserView();
 
     // 1. Live Polling Rate Dropdown
     const selectPolling = document.getElementById('settingPollingRate');
@@ -80,7 +81,8 @@ export function setupSettingsPage(options = {}) {
             } catch (_) {}
         };
 
-        rowAutoplay.addEventListener('click', () => {
+        rowAutoplay.addEventListener('click', (e) => {
+            if (e.target === chkAutoplay || e.target.closest('label')) return;
             updateAutoplay(!chkAutoplay.checked);
         });
 
@@ -107,7 +109,8 @@ export function setupSettingsPage(options = {}) {
             } catch (_) {}
         };
 
-        rowAutoHide.addEventListener('click', () => {
+        rowAutoHide.addEventListener('click', (e) => {
+            if (e.target === chkAutoHide || e.target.closest('label')) return;
             updateAutoHide(!chkAutoHide.checked);
         });
 
@@ -141,7 +144,8 @@ export function setupSettingsPage(options = {}) {
             } catch (_) {}
         };
 
-        rowDblClickNav.addEventListener('click', () => {
+        rowDblClickNav.addEventListener('click', (e) => {
+            if (e.target === chkDblClickNav || e.target.closest('label')) return;
             updateDblClickNav(!chkDblClickNav.checked);
         });
 
@@ -149,6 +153,36 @@ export function setupSettingsPage(options = {}) {
             updateDblClickNav(e.target.checked);
         });
     }
+}
+
+function setupFileBrowserView() {
+    const workspace = document.getElementById('workspaceView');
+    const select = document.getElementById('settingFileBrowserView');
+    if (!workspace || !select) return;
+    const compact = window.matchMedia('(max-width: 767px)');
+    let preference;
+    try {
+        const saved = localStorage.getItem('ui.files:view');
+        if (saved === 'summary' || saved === 'detailed') {
+            preference = saved;
+        }
+    } catch (_) {}
+
+    const applyView = () => {
+        const view = preference || (compact.matches ? 'summary' : 'detailed');
+        workspace.dataset.fileView = view;
+        select.value = view;
+    };
+    applyView();
+    compact.addEventListener('change', applyView);
+    select.addEventListener('change', () => {
+        preference = select.value;
+        workspace.scrollLeft = 0;
+        applyView();
+        try {
+            localStorage.setItem('ui.files:view', preference);
+        } catch (_) {}
+    });
 }
 
 export function openSettingsView() {
@@ -191,8 +225,12 @@ export function openSettingsView() {
 
     const btnSettings = document.getElementById('btnSidebarSettings');
     if (btnSettings) {
-        document.querySelectorAll('.sidebar-link[data-category]').forEach(l => l.classList.remove('active'));
+        document.querySelectorAll('.sidebar-link').forEach(l => {
+            l.classList.remove('active');
+            l.removeAttribute('aria-current');
+        });
         btnSettings.classList.add('active');
+        btnSettings.setAttribute('aria-current', 'page');
     }
 }
 

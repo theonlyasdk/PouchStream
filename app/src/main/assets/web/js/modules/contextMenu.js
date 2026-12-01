@@ -13,6 +13,17 @@ import { Editor } from '../editor.js?v=3';
 
 let contextMenuItem = null;
 
+function closeRowActionsSheet() {
+    const sheet = document.getElementById('rowActionsSheet');
+    if (!sheet) return;
+    const menu = sheet.querySelector('#rowContextMenu');
+    if (!menu) return;
+
+    if (sheet.open) sheet.close();
+    menu.classList.add('d-none');
+    sheet.before(menu);
+}
+
 export function getContextMenuItem() {
     return contextMenuItem;
 }
@@ -69,21 +80,17 @@ export function showRowContextMenu(e, item) {
 
     menu.classList.remove('d-none', 'closing');
 
+    const sheet = document.getElementById('rowActionsSheet');
+    if (e.anchor && window.innerWidth < 768 && typeof sheet.showModal === 'function') {
+        document.getElementById('rowActionsTitle').textContent = item.name;
+        sheet.append(menu);
+        sheet.showModal();
+        return;
+    }
+
     // Position menu and ensure it doesn't overflow viewport
-    const menuWidth = 180;
-    const menuHeight = 240;
-    let x = e.clientX;
-    let y = e.clientY;
-
-    if (x + menuWidth > window.innerWidth) {
-        x = window.innerWidth - menuWidth - 8;
-    }
-    if (y + menuHeight > window.innerHeight) {
-        y = window.innerHeight - menuHeight - 8;
-    }
-
-    menu.style.left = `${Math.max(8, x)}px`;
-    menu.style.top = `${Math.max(8, y)}px`;
+    menu.style.left = `${Math.max(8, Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 8))}px`;
 }
 
 export function showEmptyAreaContextMenu(e) {
@@ -112,6 +119,7 @@ export function showEmptyAreaContextMenu(e) {
 }
 
 export function hideAllContextMenus(immediate = false) {
+    closeRowActionsSheet();
     const menus = [
         document.getElementById('rowContextMenu'),
         document.getElementById('emptyAreaContextMenu')
@@ -125,6 +133,7 @@ export function hideAllContextMenus(immediate = false) {
         } else {
             menu.classList.add('closing');
             setTimeout(() => {
+                if (!menu.classList.contains('closing')) return;
                 menu.classList.add('d-none');
                 menu.classList.remove('closing');
             }, 100);
@@ -136,10 +145,19 @@ export function setupContextMenu({ navigateTo, promptRename, promptDelete, toggl
     const rowMenu = document.getElementById('rowContextMenu');
     const emptyMenu = document.getElementById('emptyAreaContextMenu');
     const workspace = document.getElementById('workspaceView');
+    const sheet = document.getElementById('rowActionsSheet');
+    document.getElementById('btnCloseRowActions').addEventListener('click', closeRowActionsSheet);
+    sheet.addEventListener('click', (event) => {
+        if (event.target === sheet) closeRowActionsSheet();
+    });
+    sheet.addEventListener('keydown', (event) => event.stopPropagation());
+    sheet.addEventListener('close', () => {
+        if (!sheet.open) closeRowActionsSheet();
+    });
 
     // Dismiss context menus on outside click with 100ms linear fade out
     document.addEventListener('click', (e) => {
-        if ((!rowMenu || !rowMenu.contains(e.target)) && (!emptyMenu || !emptyMenu.contains(e.target))) {
+        if (!sheet.contains(e.target) && (!rowMenu || !rowMenu.contains(e.target)) && (!emptyMenu || !emptyMenu.contains(e.target))) {
             hideAllContextMenus(false);
         }
     });
@@ -147,6 +165,10 @@ export function setupContextMenu({ navigateTo, promptRename, promptDelete, toggl
     // Right-click on empty area in file browser / workspace
     if (workspace) {
         workspace.addEventListener('contextmenu', (e) => {
+            if (e.target.closest('.file-empty-state')) {
+                e.preventDefault();
+                return;
+            }
             // Check if right click landed on a table row or action button
             if (e.target.closest('#fileTableBody tr')) {
                 return; // Handled by row listener

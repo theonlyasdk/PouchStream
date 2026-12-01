@@ -24,9 +24,11 @@ export function initStatsMonitor() {
             if (!ip) return;
             try {
                 await Api.unblockIp(ip);
+                UI.showToast('IP Unblocked', `${ip} can now reconnect`, 'success');
                 fetchAndRenderStats();
             } catch (err) {
                 console.error('Failed to unblock IP:', err);
+                UI.showToast('Unblock Failed', err.message || `Could not unblock ${ip}`, 'danger');
             }
         });
     }
@@ -38,7 +40,13 @@ export function initStatsMonitor() {
             if (kickBtn) {
                 const ip = kickBtn.getAttribute('data-kick-ip');
                 if (!ip) return;
-                if (!confirm(`Disconnect ${ip}?\n\nThe client is dropped now and refused for 20 seconds, but is not blocked.`)) return;
+                const confirmed = await UI.confirmAction({
+                    title: 'Disconnect Client',
+                    message: `Disconnect ${ip}? The client is dropped now and refused for 20 seconds, but is not blocked.`,
+                    confirmText: 'Kick',
+                    variant: 'warning'
+                });
+                if (!confirmed) return;
                 try {
                     const data = await Api.kickIp(ip);
                     UI.showToast('Client Kicked', `${ip} disconnected for ${data.cooldownSeconds || 20}s`, 'success');
@@ -60,12 +68,20 @@ export function initStatsMonitor() {
             if (!btn) return;
             const ip = btn.getAttribute('data-block-ip');
             if (!ip) return;
-            if (confirm(`Block IP ${ip} for this session?\n\nAny active streams will be immediately rejected with 403 Forbidden.`)) {
+            const confirmed = await UI.confirmAction({
+                title: 'Block IP Address',
+                message: `Block IP ${ip} for this session? Any active streams will be immediately rejected with 403 Forbidden.`,
+                confirmText: 'Block IP',
+                variant: 'danger'
+            });
+            if (confirmed) {
                 try {
                     await Api.blockIp(ip);
+                    UI.showToast('IP Blocked', `${ip} blocked for this session`, 'warning');
                     fetchAndRenderStats();
                 } catch (err) {
                     console.error('Failed to block IP:', err);
+                    UI.showToast('Block Failed', err.message || `Could not block ${ip}`, 'danger');
                 }
             }
         });
@@ -147,6 +163,20 @@ function formatUptime(seconds) {
     return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
 }
 
+function getClientPlatform(userAgent) {
+    const platforms = [
+        ['Windows Phone', /windows phone/i],
+        ['iOS', /iphone|ipad|ipod/i],
+        ['Android', /android/i],
+        ['ChromeOS', /cros/i],
+        ['Smart TV', /tizen|smart-tv|webos|web0s/i],
+        ['Windows', /windows/i],
+        ['macOS', /macintosh|mac os/i],
+        ['Linux', /linux|x11/i]
+    ];
+    return platforms.find(([, pattern]) => pattern.test(userAgent))?.[0] || 'Unknown';
+}
+
 function renderStats(data) {
     if (!data) return;
 
@@ -187,6 +217,7 @@ function renderStats(data) {
                 const hostPart = c.hostname && c.hostname !== c.ip ? `${escapeHtml(c.hostname)} · ` : '';
                 const timeAgo = c.lastSeenAgoSeconds < 3 ? 'Active just now' : `${c.lastSeenAgoSeconds}s ago`;
                 const device = escapeHtml(c.device || 'Device');
+                const userAgent = c.userAgent || '';
 
                 html += `
                     <div class="stats-client-row" data-client-ip="${escapeHtml(c.ip)}">
@@ -195,11 +226,13 @@ function renderStats(data) {
                             <div style="min-width: 0;">
                                 <div class="stats-client-ip">${escapeHtml(c.ip)} <span style="font-weight: 400; color: #6b7280;">· ${device}</span></div>
                                 <div class="stats-client-detail">${hostPart}${timeAgo}</div>
+                                <div class="stats-client-detail">Platform: ${getClientPlatform(userAgent)}</div>
+                                <div class="stats-client-detail stats-client-user-agent">User agent: ${escapeHtml(userAgent || 'Unavailable')}</div>
                                 ${fileHtml}
                                 <div class="stats-client-transfer">Speed: ${escapeHtml(c.transferRateFormatted || '0 B/s')} · Total: ${escapeHtml(c.totalServedFormatted || '0 B')} · ${c.totalRequests || 0} req</div>
                             </div>
                         </div>
-                        <div class="ms-2 flex-shrink-0">
+                        <div class="stats-client-actions ms-2 flex-shrink-0">
                             ${isBlocked
                                 ? `<button class="stats-action-btn stats-action-btn--warning text-nowrap" data-unblock-ip="${escapeHtml(c.ip)}" type="button">Unblock</button>`
                                 : `<div class="d-flex gap-2">
