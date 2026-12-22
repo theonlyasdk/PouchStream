@@ -1,7 +1,9 @@
 package com.asdk.media.pouchstream;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.MediaExtractor;
@@ -11,6 +13,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.util.LruCache;
 import android.webkit.MimeTypeMap;
 
@@ -79,6 +82,8 @@ public class MediaPlayerRepository {
         public long durationMs;
         public int videoWidth;
         public int videoHeight;
+        public long size;
+        public long lastModified;
 
         /** Display title: embedded metadata title once probed, else cleaned file name. */
         public String displayTitle;
@@ -246,15 +251,7 @@ public class MediaPlayerRepository {
                 if (dir == null || !dir.exists()) {
                     listing.failed = !isValid();
                 } else {
-                    for (DocumentFile child : dir.listFiles()) {
-                        String name = child.getName();
-                        if (name == null || (!showHiddenFiles() && name.startsWith("."))) {
-                            continue;
-                        }
-                        MediaEntry entry = toEntry(child, joinPath(pathKey, name));
-                        if (entry == null) {
-                            continue;
-                        }
+                    for (MediaEntry entry : listChildrenFast(dir, pathKey)) {
                         if (entry.isFolder) {
                             listing.folders.add(entry);
                         } else if ((entry.isVideo && wantVideo) || (entry.isAudio && wantAudio)) {
@@ -452,27 +449,83 @@ public class MediaPlayerRepository {
             java.util.Arrays.asList("srt", "ass", "ssa", "vtt", "sbv"));
 
     private void walk(DocumentFile dir, String prefix, boolean wantVideo, boolean wantAudio, List<MediaEntry> out) {
-        for (DocumentFile child : dir.listFiles()) {
-            String name = child.getName();
-            if (name == null) {
-                continue;
-            }
-            if (!showHiddenFiles() && name.startsWith(".")) {
-                continue;
-            }
-            String relPath = joinPath(prefix, name);
-            if (child.isDirectory()) {
-                walk(child, relPath, wantVideo, wantAudio, out);
-            } else {
-                MediaEntry entry = toEntry(child, relPath);
-                if (entry == null) {
-                    continue;
+        for (MediaEntry entry : listChildrenFast(dir, prefix)) {
+            if (entry.isFolder) {
+                if (entry.document != null) {
+                    walk(entry.document, entry.relativePath, wantVideo, wantAudio, out);
                 }
-                if ((entry.isVideo && wantVideo) || (entry.isAudio && wantAudio)) {
-                    out.add(entry);
-                }
+            } else if ((entry.isVideo && wantVideo) || (entry.isAudio && wantAudio)) {
+                out.add(entry);
             }
         }
+    }
+
+    /**
+     * Queries all children of a SAF directory in a single ContentProvider IPC
+     * instead of calling DocumentFile.listFiles() + per-child getName/isDirectory/getType.
+     */
+    private List<MediaEntry> listChildrenFast(DocumentFile dir, String prefix) {
+        List<MediaEntry> result = new ArrayList<>();
+        if (dir == null) {
+            return result;
+        }
+        boolean includeHidden = showHiddenFiles();
+        if (rootUri != null && DocumentsContract.isTreeUri(rootUri)) {
+            String docId = DocumentsContract.getDocumentId(dir.getUri());
+            Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(rootUri, docId);
+            String[] projection = {
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                    DocumentsContract.Document.COLUMN_SIZE
+            };
+            ContentResolver resolver = context.getContentResolver();
+            try (Cursor cursor = resolver.query(childrenUri, projection, null, null, null)) {
+                if (cursor != null) {
+                    int idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+                    int nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                    int mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE);
+                    int modCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+                    int sizeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE);
+                    while (cursor.moveToNext()) {
+                        String childId = idCol >= 0 ? cursor.getString(idCol) : null;
+                        String name = nameCol >= 0 ? cursor.getString(nameCol) : null;
+                        if (childId == null || name == null || (!includeHidden && name.startsWith("."))) {
+                            continue;
+                        }
+                        String mime = mimeCol >= 0 ? cursor.getString(mimeCol) : null;
+                        MediaEntry entry = new MediaEntry();
+                        entry.name = name;
+                        entry.relativePath = joinPath(prefix, name);
+                        entry.isFolder = DocumentsContract.Document.MIME_TYPE_DIR.equals(mime);
+                        entry.lastModified = modCol >= 0 && !cursor.isNull(modCol) ? cursor.getLong(modCol) : 0L;
+                        entry.size = sizeCol >= 0 && !cursor.isNull(sizeCol) ? cursor.getLong(sizeCol) : 0L;
+                        Uri childUri = DocumentsContract.buildDocumentUriUsingTree(rootUri, childId);
+                        entry.document = DocumentFile.fromTreeUri(context, childUri);
+                        if (!entry.isFolder) {
+                            entry.isVideo = isVideo(name, mime);
+                            entry.isAudio = isAudio(name, mime);
+                        }
+                        result.add(entry);
+                    }
+                    return result;
+                }
+            } catch (Exception e) {
+                AppLogger.log("MediaPlayerRepository", "Fast SAF query failed for " + prefix, e);
+            }
+        }
+        for (DocumentFile child : dir.listFiles()) {
+            String name = child.getName();
+            if (name == null || (!includeHidden && name.startsWith("."))) {
+                continue;
+            }
+            MediaEntry entry = toEntry(child, joinPath(prefix, name));
+            if (entry != null) {
+                result.add(entry);
+            }
+        }
+        return result;
     }
 
     /** Dotfiles are hidden unless Media settings opts into them (applies next session). */
@@ -844,13 +897,15 @@ public class MediaPlayerRepository {
 
     /** Stable identity for a probe: same key for the disk and memory caches. */
     private String probeKey(MediaEntry entry, int maxWidth) {
-        long lastModified = 0L;
-        long size = 0L;
-        try {
-            lastModified = entry.document.lastModified();
-            size = entry.document.length();
-        } catch (Exception ignored) {
-            // unbacked by metadata probes anyway
+        long lastModified = entry.lastModified;
+        long size = entry.size;
+        if (lastModified <= 0L && size <= 0L && entry.document != null) {
+            try {
+                lastModified = entry.document.lastModified();
+                size = entry.document.length();
+            } catch (Exception ignored) {
+                // unbacked by metadata probes anyway
+            }
         }
         return md5("v2|" + entry.relativePath + "|" + lastModified + "|" + size + "|" + maxWidth);
     }

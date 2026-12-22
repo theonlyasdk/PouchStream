@@ -18,16 +18,26 @@
     android:paddingBottom="8dp">
 
     <FrameLayout
+        android:id="@+id/row_thumb_container"
         android:layout_width="96dp"
-        android:layout_height="56dp">
+        android:layout_height="56dp"
+        android:background="@drawable/bg_media_thumb">
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/row_thumb"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/bg_media_thumb"
             android:scaleType="centerCrop"
             app:shapeAppearanceOverlay="@style/MediaThumbShape" />
+
+        <ImageView
+            android:id="@+id/row_thumb_icon"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
 
         <ImageView
             android:id="@+id/row_select"

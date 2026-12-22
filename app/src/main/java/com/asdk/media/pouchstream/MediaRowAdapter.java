@@ -12,6 +12,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.json.JSONObject;
@@ -43,6 +44,8 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
 
     /** Thumbnail is 96dp wide; 320px covers up to ~3x density screens. */
     private static final int THUMB_PROBE_PX = 320;
+    private static final Object PAYLOAD_SELECTION = new Object();
+    private static final Object PAYLOAD_WATCH = new Object();
 
     /** Row entrance: fade/scale duration and cascade pacing. */
     private static final long ENTRANCE_MS = 220L;
@@ -63,6 +66,8 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
     private final MediaPlayerRepository repository;
     private final Listener listener;
     private final String folderLabel;
+    private final int folderIconTint;
+    private final int placeholderIconTint;
     private final int thumbWidthPx;
     private final int thumbCornerPx;
     /** Read once per session: toggling applies when the library is reopened. */
@@ -77,6 +82,8 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         this.repository = repository;
         this.listener = listener;
         this.folderLabel = context.getString(R.string.media_library_meta_folder);
+        this.folderIconTint = ContextCompat.getColor(context, R.color.media_accent);
+        this.placeholderIconTint = ContextCompat.getColor(context, R.color.player_row_secondary);
         float density = context.getResources().getDisplayMetrics().density;
         this.thumbWidthPx = Math.round(96f * density);
         this.thumbCornerPx = Math.round(4f * density);
@@ -148,7 +155,7 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         if (!enabled) {
             selectedPaths.clear();
         }
-        notifyDataSetChanged();
+        notifyItemRangeChanged(0, items.size(), PAYLOAD_SELECTION);
     }
 
     /** @return true when the row is selected afterwards. */
@@ -166,7 +173,7 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         }
         int index = items.indexOf(entry);
         if (index >= 0) {
-            notifyItemChanged(index);
+            notifyItemChanged(index, PAYLOAD_SELECTION);
         }
         return nowSelected;
     }
@@ -178,7 +185,7 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
                 selectedPaths.add(entry.relativePath);
             }
         }
-        notifyDataSetChanged();
+        notifyItemRangeChanged(0, items.size(), PAYLOAD_SELECTION);
     }
 
     public List<MediaPlayerRepository.MediaEntry> getSelectedEntries() {
@@ -197,7 +204,23 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         if (watchEntries != null) {
             watchMap.putAll(watchEntries);
         }
-        notifyDataSetChanged();
+        notifyItemRangeChanged(0, items.size(), PAYLOAD_WATCH);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull MediaHolder holder, int position, @NonNull List<Object> payloads) {
+        if (!payloads.isEmpty() && position >= 0 && position < items.size()) {
+            MediaPlayerRepository.MediaEntry entry = items.get(position);
+            if (payloads.contains(PAYLOAD_SELECTION)) {
+                bindSelectionState(holder, entry);
+                return;
+            }
+            if (payloads.contains(PAYLOAD_WATCH)) {
+                applyWatchVisuals(holder, entry);
+                return;
+            }
+        }
+        onBindViewHolder(holder, position);
     }
 
     @NonNull
@@ -216,27 +239,28 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         playRowEntrance(holder, position);
 
         holder.title.setText(displayTitle(entry));
-        ImageView thumb = holder.thumb;
-        thumb.setImageDrawable(null);
+        holder.thumb.setImageDrawable(null);
 
         if (entry.isFolder) {
             holder.meta.setText(folderLabel);
             holder.meta.setVisibility(View.VISIBLE);
             hideWatchmarks(holder);
-            thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            applyPadding(thumb, 24);
-            thumb.setImageResource(R.drawable.ic_media_folder);
+            holder.thumb.setVisibility(View.GONE);
+            holder.thumbIcon.setVisibility(View.VISIBLE);
+            holder.thumbIcon.setColorFilter(folderIconTint);
+            holder.thumbIcon.setImageResource(R.drawable.ic_media_folder);
         } else if (entry.isAudio) {
             applyMeta(holder, entry);
             hideWatchmarks(holder);
-            thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            applyPadding(thumb, 22);
-            thumb.setImageResource(R.drawable.ic_media_music_note);
+            holder.thumb.setVisibility(View.GONE);
+            holder.thumbIcon.setVisibility(View.VISIBLE);
+            holder.thumbIcon.setColorFilter(placeholderIconTint);
+            holder.thumbIcon.setImageResource(R.drawable.ic_media_music_note);
         } else if (entry.isVideo) {
             applyMeta(holder, entry);
             if (showThumbnails) {
-                thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                thumb.setPadding(0, 0, 0, 0);
+                holder.thumbIcon.setVisibility(View.GONE);
+                holder.thumb.setVisibility(View.VISIBLE);
                 bindVideo(holder, entry);
             } else {
                 bindVideoPlaceholder(holder, entry);
@@ -244,25 +268,13 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         } else {
             applyMeta(holder, entry);
             hideWatchmarks(holder);
-            thumb.setScaleType(ImageView.ScaleType.CENTER);
-            applyPadding(thumb, 22);
-            thumb.setImageResource(R.drawable.ic_media_folder);
+            holder.thumb.setVisibility(View.GONE);
+            holder.thumbIcon.setVisibility(View.VISIBLE);
+            holder.thumbIcon.setColorFilter(placeholderIconTint);
+            holder.thumbIcon.setImageResource(R.drawable.ic_media_folder);
         }
 
-        boolean selected = selectionMode && selectedPaths.contains(entry.relativePath);
-        holder.itemView.setBackgroundResource(selected
-                ? R.drawable.bg_media_row_selected : R.drawable.bg_media_row);
-        holder.itemView.setSelected(selected);
-        boolean selectable = selectionMode && !entry.isFolder;
-        holder.select.setVisibility(selectable ? View.VISIBLE : View.GONE);
-        if (selectable) {
-            holder.select.setImageResource(selected
-                    ? R.drawable.ic_media_check_circle
-                    : R.drawable.ic_media_check_circle_outline);
-            holder.select.setContentDescription(holder.itemView.getContext().getString(
-                    selected ? R.string.selection_selected : R.string.selection_select));
-        }
-        holder.kebab.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
+        bindSelectionState(holder, entry);
 
         View.OnClickListener click = v -> {
             if (listener != null && holder.entry != null) {
@@ -291,11 +303,14 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
     @Override
     public void onViewRecycled(@NonNull MediaHolder holder) {
         stopShimmer(holder); // no infinite animator on recycled rows
-        holder.itemView.animate().cancel();
-        holder.itemView.setAlpha(1f);
-        holder.itemView.setScaleX(1f);
-        holder.itemView.setScaleY(1f);
+        resetRowTransform(holder.itemView);
         super.onViewRecycled(holder);
+    }
+
+    @Override
+    public void onViewDetachedFromWindow(@NonNull MediaHolder holder) {
+        resetRowTransform(holder.itemView);
+        super.onViewDetachedFromWindow(holder);
     }
 
     @Override
@@ -304,6 +319,14 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
     }
 
     // ------------------------------------------------------------------ entrance
+
+    private static void resetRowTransform(View row) {
+        row.animate().cancel();
+        row.animate().setStartDelay(0L);
+        row.setAlpha(1f);
+        row.setScaleX(1f);
+        row.setScaleY(1f);
+    }
 
     /**
      * Fades and scales a row in the first time it appears in the current list.
@@ -330,8 +353,8 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         View row = holder.itemView;
         row.animate().cancel();
         row.setAlpha(0f);
-        row.setScaleX(0.92f);
-        row.setScaleY(0.92f);
+        row.setScaleX(0.95f);
+        row.setScaleY(0.95f);
         row.animate()
                 .alpha(1f)
                 .scaleX(1f)
@@ -339,17 +362,41 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
                 .setStartDelay(offset * STAGGER_STEP_MS)
                 .setDuration(ENTRANCE_MS)
                 .setInterpolator(new DecelerateInterpolator())
+                .withEndAction(() -> {
+                    row.setAlpha(1f);
+                    row.setScaleX(1f);
+                    row.setScaleY(1f);
+                })
                 .start();
     }
 
     // ------------------------------------------------------------------ video rows
 
+    private void bindSelectionState(MediaHolder holder, MediaPlayerRepository.MediaEntry entry) {
+        boolean selected = selectionMode && selectedPaths.contains(entry.relativePath);
+        holder.itemView.setBackgroundResource(selected
+                ? R.drawable.bg_media_row_selected : R.drawable.bg_media_row);
+        holder.itemView.setSelected(selected);
+        boolean selectable = selectionMode && !entry.isFolder;
+        holder.select.setVisibility(selectable ? View.VISIBLE : View.GONE);
+        if (selectable) {
+            holder.select.setImageResource(selected
+                    ? R.drawable.ic_media_check_circle
+                    : R.drawable.ic_media_check_circle_outline);
+            holder.select.setContentDescription(holder.itemView.getContext().getString(
+                    selected ? R.string.selection_selected : R.string.selection_select));
+        }
+        holder.kebab.setVisibility(selectionMode ? View.GONE : View.VISIBLE);
+    }
+
     /** Thumbnails off: static glyph, no probe task, watched badge/progress intact. */
     private void bindVideoPlaceholder(MediaHolder holder,
                                       MediaPlayerRepository.MediaEntry entry) {
-        holder.thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        applyPadding(holder.thumb, 24);
-        holder.thumb.setImageResource(R.drawable.ic_media_video);
+        holder.thumb.setVisibility(View.GONE);
+        holder.thumb.setImageDrawable(null);
+        holder.thumbIcon.setVisibility(View.VISIBLE);
+        holder.thumbIcon.setColorFilter(placeholderIconTint);
+        holder.thumbIcon.setImageResource(R.drawable.ic_media_video);
         applyWatchVisuals(holder, entry);
     }
 
@@ -516,13 +563,9 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         }
     }
 
-    private static void applyPadding(View view, int dp) {
-        int px = Math.round(dp * view.getResources().getDisplayMetrics().density);
-        view.setPadding(px, px, px, px);
-    }
-
     public static class MediaHolder extends RecyclerView.ViewHolder {
         ImageView thumb;
+        ImageView thumbIcon;
         ImageView badge;
         ImageView select;
         View progress;
@@ -536,6 +579,7 @@ public class MediaRowAdapter extends RecyclerView.Adapter<MediaRowAdapter.MediaH
         MediaHolder(@NonNull View itemView) {
             super(itemView);
             thumb = itemView.findViewById(R.id.row_thumb);
+            thumbIcon = itemView.findViewById(R.id.row_thumb_icon);
             badge = itemView.findViewById(R.id.row_badge);
             select = itemView.findViewById(R.id.row_select);
             progress = itemView.findViewById(R.id.row_progress);

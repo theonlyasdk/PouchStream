@@ -24,6 +24,19 @@ public final class MediaIntents {
     /** Action for AudioPlaybackService: start playing a queue. */
     public static final String ACTION_PLAY_AUDIO = "com.asdk.media.pouchstream.action.PLAY";
 
+    /** Action for AudioPlaybackService: stop playback and dismiss notification. */
+    public static final String ACTION_STOP_AUDIO = "com.asdk.media.pouchstream.action.STOP";
+
+    /** Action for AudioPlaybackService: re-evaluate notification visibility preference. */
+    public static final String ACTION_REFRESH_NOTIFICATION =
+            "com.asdk.media.pouchstream.action.REFRESH_NOTIFICATION";
+
+    /** MediaSession custom command for stopping audio from notification or controllers. */
+    public static final String COMMAND_STOP_AUDIO = "com.asdk.media.pouchstream.COMMAND_STOP";
+
+    /** Intent extra to expand the integrated audio player overlay when opening MediaLibraryActivity. */
+    public static final String EXTRA_EXPAND_AUDIO_PLAYER = "media_extra_expand_audio_player";
+
     private MediaIntents() {
     }
 }

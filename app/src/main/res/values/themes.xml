@@ -30,6 +30,7 @@
         <item name="android:navigationBarColor">@color/player_surface_dark</item>
         <item name="android:statusBarColor">@color/player_surface_dark</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="windowActionModeOverlay">true</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.PouchStream.MaterialAlertDialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.PouchStream.AlertDialog</item>
     </style>

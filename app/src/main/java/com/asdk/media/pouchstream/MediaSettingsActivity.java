@@ -40,6 +40,7 @@ public class MediaSettingsActivity extends AppCompatActivity {
     private SwitchMaterial confirmDeleteSwitch;
     private SwitchMaterial rememberFolderSwitch;
     private SwitchMaterial thumbnailsSwitch;
+    private SwitchMaterial audioNotificationSwitch;
 
     private final ActivityResultLauncher<Uri> folderPickerLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocumentTree(),
@@ -77,6 +78,7 @@ public class MediaSettingsActivity extends AppCompatActivity {
         confirmDeleteSwitch = findViewById(R.id.switch_media_confirm_delete);
         rememberFolderSwitch = findViewById(R.id.switch_media_remember_folder);
         thumbnailsSwitch = findViewById(R.id.switch_media_thumbnails);
+        audioNotificationSwitch = findViewById(R.id.switch_media_audio_notification);
 
         findViewById(R.id.pref_media_sort).setOnClickListener(v -> showSortDialog());
         findViewById(R.id.pref_media_tab).setOnClickListener(v -> showTabDialog());
@@ -94,6 +96,12 @@ public class MediaSettingsActivity extends AppCompatActivity {
                 checked -> MediaLibraryPrefs.setRememberLastFolder(this, checked));
         wireSwitch(R.id.pref_media_thumbnails, thumbnailsSwitch,
                 checked -> MediaLibraryPrefs.setShowThumbnails(this, checked));
+        wireSwitch(R.id.pref_media_audio_notification, audioNotificationSwitch, checked -> {
+            MediaLibraryPrefs.setAudioShowNotification(this, checked);
+            Intent refresh = new Intent(this, AudioPlaybackService.class);
+            refresh.setAction(MediaIntents.ACTION_REFRESH_NOTIFICATION);
+            startService(refresh);
+        });
 
         refreshSummaries();
     }
@@ -134,6 +142,7 @@ public class MediaSettingsActivity extends AppCompatActivity {
         confirmDeleteSwitch.setChecked(MediaLibraryPrefs.isConfirmDelete(this));
         rememberFolderSwitch.setChecked(MediaLibraryPrefs.isRememberLastFolder(this));
         thumbnailsSwitch.setChecked(MediaLibraryPrefs.isShowThumbnails(this));
+        audioNotificationSwitch.setChecked(MediaLibraryPrefs.isAudioShowNotification(this));
     }
 
     private void updateRootSummary() {

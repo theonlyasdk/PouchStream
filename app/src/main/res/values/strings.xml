@@ -251,6 +251,12 @@
     <string name="library_choose_folder">Choose folder</string>
     <string name="library_no_media">Nothing here</string>
     <string name="library_no_media_sub">This folder has no matching media files.</string>
+    <string name="library_no_videos">No videos found</string>
+    <string name="library_no_videos_sub">No video files were found in the shared folder.</string>
+    <string name="library_no_audio">No audio found</string>
+    <string name="library_no_audio_sub">No audio files were found in the shared folder.</string>
+    <string name="library_no_search_results">No matching media</string>
+    <string name="library_no_search_results_sub">Try a different search term.</string>
     <string name="library_scan_failed">Could not read the folder</string>
     <string name="library_scan_failed_sub">The shared folder may be unavailable or on an unplugged drive.</string>
     <string name="library_breadcrumb_root">Home</string>
@@ -329,7 +335,6 @@
     <string name="media_library_refresh">Refresh</string>
     <string name="media_library_meta_folder">Folder</string>
     <string name="media_library_play_here">Play now</string>
-    <string name="media_library_playing_background">Playing in background</string>
     <string name="details_row_type">Type</string>
     <string name="details_type_folder">Folder</string>
     <string name="details_type_video">Video</string>
@@ -505,4 +510,94 @@
     <string name="player_next_episode">Next episode</string>
     <string name="player_fast_backward">Fast backward</string>
     <string name="player_fast_forward">Fast forward</string>
+
+    <!-- Main dashboard & onboarding UX -->
+    <string name="onboarding_title">Quick setup</string>
+    <string name="onboarding_step_1">1. Choose a folder on your device to share</string>
+    <string name="onboarding_step_2">2. Start the server</string>
+    <string name="onboarding_step_3">3. Open the URL or scan the QR code on another device</string>
+    <string name="chip_port_format">Port %1$d</string>
+    <string name="chip_read_only">Read-only</string>
+    <string name="chip_password_protected">Password</string>
+    <string name="chip_clients_format">%1$d active</string>
+    <string name="chip_clients_view_stats">Stats</string>
+    <string name="qr_button">QR</string>
+    <string name="qr_button_description">Show QR code for server URL</string>
+    <string name="media_player_hint_stopped">Start the server to browse and play media</string>
+    <string name="network_hint_offline">No Wi-Fi or Hotspot IP detected. Connect to a network to share.</string>
+    <string name="menu_statistics">Statistics</string>
+
+    <!-- Settings: Media & Player links -->
+    <string name="settings_section_media_player">MEDIA &amp; PLAYER</string>
+    <string name="settings_media_library">Media library settings</string>
+    <string name="settings_media_library_summary">Thumbnails, folders, and library layout</string>
+    <string name="settings_video_player">Video player settings</string>
+    <string name="settings_video_player_summary">Playback, gestures, subtitles, and history</string>
+
+    <!-- Custom audio player -->
+    <string name="audio_now_playing">Now Playing</string>
+    <string name="audio_unknown_artist">Unknown artist</string>
+    <string name="audio_track_of_format">%1$d / %2$d</string>
+    <string name="audio_minimize">Minimize player</string>
+    <string name="audio_shuffle">Shuffle</string>
+    <string name="audio_repeat">Repeat</string>
+    <string name="audio_previous">Previous track</string>
+    <string name="audio_next">Next track</string>
+    <string name="audio_stop">Stop playback</string>
+    <string name="audio_stop_description">Stop audio playback</string>
+    <string name="audio_up_next">Up Next</string>
+    <string name="audio_playing_from">Playing from</string>
+    <string name="audio_chip_speed">%1$sx</string>
+    <string name="audio_chip_timer">Timer</string>
+    <string name="audio_chip_info">Info</string>
+    <string name="audio_speed_label">Playback speed (%1$sx)</string>
+    <string name="audio_speed_title">Playback speed</string>
+    <string name="audio_artwork_description">Album artwork</string>
+    <string name="audio_nothing_playing">No track playing</string>
+    <string name="audio_volume_percent">Volume %1$d%%</string>
+    <string name="media_settings_section_audio">Audio player</string>
+    <string name="media_settings_audio_notification">Show playback notification</string>
+    <string name="media_settings_audio_notification_summary">Display the currently playing track and controls in notifications</string>
+
+    <!-- URL & Magnet Downloader -->
+    <string name="downloads_title">Downloads</string>
+    <string name="downloads_add">Add download</string>
+    <string name="downloads_clear_finished">Clear finished</string>
+    <string name="downloads_empty_title">No downloads yet</string>
+    <string name="downloads_empty_sub">Tap + to download a file from an HTTP/HTTPS URL or magnet link.</string>
+    <string name="downloads_no_folder_banner">Select a shared folder on the main screen before downloading.</string>
+    <string name="downloads_url_hint">URL or magnet:? link</string>
+    <string name="downloads_name_hint">File name (optional)</string>
+    <string name="downloads_threads_label">Parallel connections (HTTP)</string>
+    <string name="downloads_paste">Paste</string>
+    <string name="downloads_start">Download</string>
+    <string name="downloads_invalid_url">Enter a valid http://, https://, or magnet: link</string>
+    <string name="downloads_type_http">HTTP</string>
+    <string name="downloads_type_magnet">MAGNET</string>
+    <string name="downloads_status_queued">Queued</string>
+    <string name="downloads_status_meta">Fetching metadata…</string>
+    <string name="downloads_status_downloading">Downloading</string>
+    <string name="downloads_status_paused">Paused</string>
+    <string name="downloads_status_exporting">Saving to folder…</string>
+    <string name="downloads_status_completed">Completed</string>
+    <string name="downloads_status_failed">Failed</string>
+    <string name="downloads_status_cancelled">Cancelled</string>
+    <string name="downloads_peers_format">%1$d peers</string>
+    <string name="downloads_action_pause">Pause</string>
+    <string name="downloads_action_resume">Resume</string>
+    <string name="downloads_action_cancel">Cancel</string>
+    <string name="downloads_action_remove">Remove</string>
+    <string name="downloads_notif_channel">File Downloads</string>
+    <string name="downloads_notif_channel_desc">Progress for URL and magnet downloads</string>
+    <string name="downloads_notif_title">%1$d active download(s)</string>
+    <string name="download_error_no_folder">No shared folder selected</string>
+    <string name="download_error_magnet_timeout">Timed out fetching magnet metadata</string>
+    <string name="download_error_magnet_start">Could not start torrent task</string>
+    <string name="downloads_threads_value">%1$d connections</string>
+    <string name="downloads_concurrent_value">%1$d simultaneous</string>
+    <string name="settings_section_downloader">DOWNLOADER</string>
+    <string name="settings_dl_threads">Default parallel connections</string>
+    <string name="settings_dl_threads_summary">%1$d HTTP chunks per download</string>
+    <string name="settings_dl_concurrent">Max simultaneous downloads</string>
+    <string name="settings_dl_concurrent_summary">%1$d concurrent tasks</string>
 </resources>

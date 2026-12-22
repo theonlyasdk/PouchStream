@@ -90,6 +90,7 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
     private ProgressBar progress;
     private FloatingActionButton fab;
     private RecyclerView list;
+    private AudioPlayerOverlayController audioOverlay;
 
     /** Contextual bar shown while rows are checked. */
     private ActionMode selectionActionMode;
@@ -126,12 +127,6 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
         public boolean onCreateActionMode(ActionMode mode, Menu menu) {
             mode.getMenuInflater().inflate(R.menu.menu_selection, menu);
             mode.setTitle(getString(R.string.selection_count, adapter.getSelectedCount()));
-            // AppCompat hosts the contextual bar above the content (and thus
-            // above our in-layout toolbar); hide the toolbar so the selection
-            // bar replaces it instead of stacking two app bars.
-            if (toolbar != null) {
-                toolbar.setVisibility(View.GONE);
-            }
             return true;
         }
 
@@ -163,9 +158,6 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
         @Override
         public void onDestroyActionMode(ActionMode mode) {
             selectionActionMode = null;
-            if (toolbar != null) {
-                toolbar.setVisibility(View.VISIBLE);
-            }
             adapter.setSelectionMode(false);
             refreshFABVisibility();
         }
@@ -209,6 +201,9 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
 
         adapter = new MediaRowAdapter(this, repository, this);
         list.setLayoutManager(new LinearLayoutManager(this));
+        list.setHasFixedSize(true);
+        list.setItemViewCacheSize(16);
+        list.setItemAnimator(null);
         list.setAdapter(adapter);
 
         // Session defaults from Media settings.
@@ -220,6 +215,8 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
 
         setupNav();
         setupHeader();
+        audioOverlay = new AudioPlayerOverlayController(this, findViewById(R.id.library_root));
+        maybeExpandAudioFromIntent(getIntent());
 
         fab.setOnClickListener(v -> playMostRecent());
         findViewById(R.id.btn_library_pick_folder).setOnClickListener(v -> {
@@ -309,6 +306,9 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
                 () -> selectSort(SORT_SIZE)));
         actions.add(new ActionSheet.Action(R.drawable.ic_media_import,
                 getString(R.string.menu_import_media), this::startImportPicker));
+        actions.add(new ActionSheet.Action(R.drawable.ic_media_import,
+                getString(R.string.downloads_title),
+                () -> startActivity(new Intent(this, DownloadsActivity.class))));
         actions.add(new ActionSheet.Action(R.drawable.ic_action_settings,
                 getString(R.string.menu_settings), this::openMediaSettings));
         ActionSheet.show(this, actions);
@@ -362,6 +362,31 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        maybeExpandAudioFromIntent(intent);
+    }
+
+    private void maybeExpandAudioFromIntent(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(
+                MediaIntents.EXTRA_EXPAND_AUDIO_PLAYER, false)) {
+            intent.removeExtra(MediaIntents.EXTRA_EXPAND_AUDIO_PLAYER);
+            if (audioOverlay != null) {
+                audioOverlay.expand();
+            }
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (audioOverlay != null) {
+            audioOverlay.onStart();
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         boolean rootChanged = repository.reloadRoot();
@@ -383,6 +408,14 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
     protected void onPause() {
         rememberCurrentFolder();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        if (audioOverlay != null) {
+            audioOverlay.onStop();
+        }
+        super.onStop();
     }
 
     @Override
@@ -425,6 +458,10 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
     /** Expands/collapses the toolbar SearchView; collapse resets and refreshes. */
     private void setSearchMode(boolean active) {
         if (searchMenuItem == null) {
+            if (!active) {
+                searchQuery = "";
+                refreshContent();
+            }
             return;
         }
         if (active) {
@@ -497,6 +534,9 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
 
     /** Back: leave selection, close search, climb one folder, then leave. */
     private void goBack() {
+        if (audioOverlay != null && audioOverlay.handleBackPressed()) {
+            return;
+        }
         if (selectionActionMode != null) {
             finishSelectionMode();
             return;
@@ -505,7 +545,7 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
             setSearchMode(false);
             return;
         }
-        if (!currentFolder.isEmpty()) {
+        if (currentTab == TAB_BROWSE && !currentFolder.isEmpty()) {
             int slash = currentFolder.lastIndexOf('/');
             currentFolder = slash > 0 ? currentFolder.substring(0, slash) : "";
             rememberCurrentFolder();
@@ -544,8 +584,9 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
         boolean searching = searchActive && !searchQuery.isEmpty();
         if (searching) {
             showLoading();
-            boolean wantAudio = currentTab == TAB_AUDIO;
-            repository.collectFlat(!wantAudio, wantAudio, false, mediaList -> {
+            boolean wantVideo = currentTab != TAB_AUDIO;
+            boolean wantAudio = currentTab != TAB_VIDEO;
+            repository.collectFlat(wantVideo, wantAudio, false, mediaList -> {
                 if (generation != contentGeneration) {
                     return;
                 }
@@ -565,9 +606,11 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
             return;
         }
 
-        if (currentTab == TAB_BROWSE) {
+        if (currentTab == TAB_VIDEO || currentTab == TAB_AUDIO) {
             showLoading();
-            repository.collectFlat(true, false, false, rows -> {
+            boolean wantVideo = currentTab == TAB_VIDEO;
+            boolean wantAudio = currentTab == TAB_AUDIO;
+            repository.collectFlat(wantVideo, wantAudio, false, rows -> {
                 if (generation != contentGeneration) {
                     return;
                 }
@@ -576,10 +619,8 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
             return;
         }
 
-        boolean wantVideo = currentTab == TAB_VIDEO;
-        boolean wantAudio = currentTab == TAB_AUDIO;
         showLoading();
-        repository.listFolder(currentFolder, wantVideo, wantAudio, listing -> {
+        repository.listFolder(currentFolder, true, true, listing -> {
             if (generation != contentGeneration) {
                 return;
             }
@@ -609,18 +650,31 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
 
     private void showList(List<MediaPlayerRepository.MediaEntry> rows) {
         progress.setVisibility(View.GONE);
-        list.setVisibility(View.VISIBLE);
         currentItems = new ArrayList<>(rows);
-        sortRows(currentItems);
-        adapter.setData(currentItems, readWatchEntries());
-        emptyState.setVisibility(currentItems.isEmpty() ? View.VISIBLE : View.GONE);
         if (currentItems.isEmpty()) {
-            emptyTitle.setText(R.string.library_no_media);
-            emptySub.setText(R.string.library_no_media_sub);
-            findViewById(R.id.btn_library_pick_folder).setVisibility(View.GONE);
+            adapter.setData(currentItems, readWatchEntries());
+            showTabEmptyState();
+            refreshFABVisibility();
+            return;
         }
+        sortRows(currentItems);
+        emptyState.setVisibility(View.GONE);
+        list.setVisibility(View.VISIBLE);
         list.scrollToPosition(0);
+        adapter.setData(currentItems, readWatchEntries());
         refreshFABVisibility();
+    }
+
+    private void showTabEmptyState() {
+        if (searchActive && !searchQuery.isEmpty()) {
+            showEmpty(R.string.library_no_search_results, R.string.library_no_search_results_sub, false);
+        } else if (currentTab == TAB_VIDEO) {
+            showEmpty(R.string.library_no_videos, R.string.library_no_videos_sub, false);
+        } else if (currentTab == TAB_AUDIO) {
+            showEmpty(R.string.library_no_audio, R.string.library_no_audio_sub, false);
+        } else {
+            showEmpty(R.string.library_no_media, R.string.library_no_media_sub, false);
+        }
     }
 
     /** Watch-state map for the adapter (path -> record). */
@@ -666,8 +720,8 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
                 return a.isFolder ? -1 : 1;
             }
             if (sortMode == SORT_SIZE) {
-                long sizeA = a.document != null ? a.document.length() : 0L;
-                long sizeB = b.document != null ? b.document.length() : 0L;
+                long sizeA = a.size > 0L ? a.size : (a.document != null ? a.document.length() : 0L);
+                long sizeB = b.size > 0L ? b.size : (b.document != null ? b.document.length() : 0L);
                 return Long.compare(sizeB, sizeA);
             }
             String nameA = sortName(a, foldersFirst);
@@ -1358,8 +1412,15 @@ public class MediaLibraryActivity extends AppCompatActivity implements MediaRowA
         service.setAction(MediaIntents.ACTION_PLAY_AUDIO);
         service.putStringArrayListExtra(MediaIntents.EXTRA_QUEUE, queue);
         service.putExtra(MediaIntents.EXTRA_QUEUE_INDEX, index);
-        ContextCompat.startForegroundService(this, service);
-        Toast.makeText(this, R.string.media_library_playing_background, Toast.LENGTH_SHORT).show();
+        if (MediaLibraryPrefs.isAudioShowNotification(this)) {
+            ContextCompat.startForegroundService(this, service);
+        } else {
+            startService(service);
+        }
+        if (audioOverlay != null) {
+            audioOverlay.startPlayback(
+                    MediaPlayerRepository.displayName(entry.name, entry.displayTitle));
+        }
     }
 
     // ------------------------------------------------------------------ FAB (continue last)

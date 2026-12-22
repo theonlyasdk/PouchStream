@@ -1,120 +1,223 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- VLC-style library: dark #121212 surface (status bar matches via theme),
-     flat rows, and a fixed bottom navigation (VIDEO / AUDIO / BROWSE) with
-     blue selection. Search is inline in the app bar; the loading spinner sits
-     in the content area instead of the header. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- VLC-style library: dark #121212 surface, flat rows, docked mini-player,
+     expandable full audio player overlay, and bottom navigation. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/library_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/player_surface_dark"
-    android:orientation="vertical"
     tools:context=".MediaLibraryActivity">
 
-    <!-- Standard Material app bar: navigation back, title, collapsible search
-         action view, overflow (refresh / play recent / sort). -->
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
+    <LinearLayout
+        android:id="@+id/library_content"
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="@color/player_surface_dark"
-        android:theme="@style/ThemeOverlay.PouchStream.Toolbar"
-        app:navigationContentDescription="@string/media_library_back"
-        app:navigationIcon="@drawable/ic_media_arrow_back"
-        app:title="@string/media_library_title" />
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/library_list"
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:paddingBottom="88dp" />
+            android:layout_height="?attr/actionBarSize"
+            android:background="@color/player_surface_dark"
+            android:theme="@style/ThemeOverlay.PouchStream.Toolbar"
+            app:navigationContentDescription="@string/media_library_back"
+            app:navigationIcon="@drawable/ic_media_arrow_back"
+            app:title="@string/media_library_title" />
 
-        <!-- Empty / no-folder / loading-failed states -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/library_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingBottom="88dp" />
+
+            <LinearLayout
+                android:id="@+id/library_empty_state"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="24dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:layout_marginBottom="12dp"
+                    android:alpha="0.7"
+                    android:contentDescription="@string/media_library_title"
+                    android:src="@drawable/ic_media_folder"
+                    app:tint="@color/player_row_secondary" />
+
+                <TextView
+                    android:id="@+id/library_empty_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/library_no_folder"
+                    android:textColor="@color/player_text_primary"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/library_empty_sub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:alpha="0.8"
+                    android:gravity="center"
+                    android:text="@string/library_choose_folder"
+                    android:textColor="@color/player_row_secondary"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_library_pick_folder"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/library_choose_folder"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/library_progress"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:indeterminateTint="@color/media_accent"
+                android:visibility="gone" />
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/library_fab"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="16dp"
+                android:contentDescription="@string/row_action_play"
+                android:src="@drawable/ic_media_play"
+                android:visibility="gone"
+                app:backgroundTint="@color/player_badge_checked"
+                app:tint="@color/player_text_primary" />
+        </FrameLayout>
+
+        <!-- Docked Material 2 audio mini-player bar -->
         <LinearLayout
-            android:id="@+id/library_empty_state"
+            android:id="@+id/audio_mini_player"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center"
+            android:layout_height="wrap_content"
+            android:background="@color/media_surface"
+            android:clickable="true"
+            android:focusable="true"
             android:orientation="vertical"
-            android:padding="24dp"
             android:visibility="gone">
 
-            <ImageView
-                android:layout_width="56dp"
-                android:layout_height="56dp"
-                android:layout_marginBottom="12dp"
-                android:alpha="0.7"
-                android:contentDescription="@string/media_library_title"
-                android:src="@drawable/ic_media_folder"
-                app:tint="@color/player_row_secondary" />
+            <ProgressBar
+                android:id="@+id/audio_mini_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:max="1000"
+                android:progressBackgroundTint="@color/player_divider"
+                android:progressTint="@color/media_accent" />
 
-            <TextView
-                android:id="@+id/library_empty_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/library_no_folder"
-                android:textColor="@color/player_text_primary"
-                android:textSize="17sp"
-                android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="60dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="4dp">
 
-            <TextView
-                android:id="@+id/library_empty_sub"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:alpha="0.8"
-                android:gravity="center"
-                android:text="@string/library_choose_folder"
-                android:textColor="@color/player_row_secondary"
-                android:textSize="14sp" />
+                <FrameLayout
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:background="@drawable/bg_media_thumb">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_library_pick_folder"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:visibility="gone"
-                android:text="@string/library_choose_folder" />
+                    <ImageView
+                        android:id="@+id/audio_mini_art_icon"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_gravity="center"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_media_music_note"
+                        app:tint="@color/media_accent" />
+
+                    <com.google.android.material.imageview.ShapeableImageView
+                        android:id="@+id/audio_mini_art"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone"
+                        app:shapeAppearanceOverlay="@style/MediaThumbShape" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/audio_mini_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/player_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/audio_mini_artist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/player_row_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/btn_mini_play_pause"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/player_play"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_media_play"
+                    app:tint="@color/player_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btn_mini_stop"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/audio_stop_description"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_media_close"
+                    app:tint="@color/player_row_secondary" />
+            </LinearLayout>
         </LinearLayout>
 
-        <!-- Loading spinner lives in the content area, not the app bar. -->
-        <ProgressBar
-            android:id="@+id/library_progress"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_gravity="center"
-            android:indeterminateTint="@color/media_accent"
-            android:visibility="gone" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/library_fab"
-            android:layout_width="wrap_content"
+        <com.google.android.material.bottomnavigation.BottomNavigationView
+            android:id="@+id/library_nav"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="16dp"
-            android:contentDescription="@string/row_action_play"
-            android:src="@drawable/ic_media_play"
-            android:visibility="gone"
-            app:backgroundTint="@color/player_badge_checked"
-            app:tint="@color/player_text_primary" />
-    </FrameLayout>
+            android:background="@color/media_surface"
+            app:itemIconTint="@color/media_nav_item_color"
+            app:itemTextColor="@color/media_nav_item_color"
+            app:labelVisibilityMode="labeled"
+            app:menu="@menu/menu_media_nav" />
+    </LinearLayout>
 
-    <!-- VLC-style bottom navigation (replaces the old top tabs) -->
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/library_nav"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/media_surface"
-        app:itemIconTint="@color/media_nav_item_color"
-        app:itemTextColor="@color/media_nav_item_color"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/menu_media_nav" />
-</LinearLayout>
+    <include layout="@layout/layout_audio_player_overlay" />
+</FrameLayout>

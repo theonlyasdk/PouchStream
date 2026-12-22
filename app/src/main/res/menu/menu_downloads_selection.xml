@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_dl_select_all"
+        android:icon="@drawable/ic_media_select_all"
+        android:title="@string/selection_select_all"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_dl_pause_selected"
+        android:icon="@drawable/ic_media_pause"
+        android:title="@string/downloads_action_pause"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_dl_resume_selected"
+        android:icon="@drawable/ic_media_play"
+        android:title="@string/downloads_action_resume"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_dl_remove_selected"
+        android:icon="@drawable/ic_media_trash"
+        android:title="@string/downloads_action_remove"
+        app:showAsAction="ifRoom" />
+</menu>

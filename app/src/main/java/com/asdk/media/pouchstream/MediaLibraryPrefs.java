@@ -32,6 +32,7 @@ public final class MediaLibraryPrefs {
     private static final String KEY_SHOW_THUMBNAILS = "show_thumbnails";
     private static final String KEY_LIST_ORDER = "list_order";
     private static final String KEY_LAST_FOLDER = "last_folder";
+    private static final String KEY_AUDIO_SHOW_NOTIFICATION = "audio_show_notification";
 
     private MediaLibraryPrefs() {
     }
@@ -129,5 +130,13 @@ public final class MediaLibraryPrefs {
     public static void setLastFolder(Context context, String relativePath) {
         prefs(context).edit().putString(KEY_LAST_FOLDER,
                 relativePath == null ? "" : relativePath).apply();
+    }
+
+    public static boolean isAudioShowNotification(Context context) {
+        return prefs(context).getBoolean(KEY_AUDIO_SHOW_NOTIFICATION, true);
+    }
+
+    public static void setAudioShowNotification(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_AUDIO_SHOW_NOTIFICATION, enabled).apply();
     }
 }

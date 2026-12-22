@@ -3,6 +3,22 @@
  * Extracts embedded track & video titles from ID3, MP4, and MKV binaries.
  */
 export const Metadata = {
+    sanitizeTitle(raw) {
+        if (typeof raw !== 'string') return null;
+        const cleaned = raw.replace(/\0/g, '').replace(/[\x00-\x1F\x7F-\x9F]/g, '').trim();
+        if (!cleaned || cleaned.includes('\uFFFD')) return null;
+        if (!/[\p{L}\p{N}]/u.test(cleaned)) return null;
+        return cleaned;
+    },
+
+    decodeUtf8Strict(bytes) {
+        try {
+            return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch (_) {
+            return null;
+        }
+    },
+
     parseId3Title(bytes) {
         try {
             if (bytes.length < 10 || bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return null;
@@ -27,10 +43,10 @@ export const Metadata = {
                     } else if (encoding === 1 || encoding === 2) {
                         title = new TextDecoder('utf-16').decode(dataBytes);
                     } else {
-                        title = new TextDecoder('utf-8').decode(dataBytes);
+                        title = this.decodeUtf8Strict(dataBytes);
                     }
-                    title = title.replace(/\0/g, '').replace(/[\x00-\x1F\x7F-\x9F]/g, '').trim();
-                    if (title) return title;
+                    const sanitized = this.sanitizeTitle(title);
+                    if (sanitized) return sanitized;
                 }
                 offset += 10 + frameSize;
             }
@@ -38,8 +54,15 @@ export const Metadata = {
         return null;
     },
 
+    isMp4Container(bytes) {
+        if (bytes.length < 12) return false;
+        const type = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
+        return type === 'ftyp' || type === 'moov' || type === 'mdat' || type === 'free' || type === 'wide';
+    },
+
     parseMp4Title(bytes) {
         try {
+            if (!this.isMp4Container(bytes)) return null;
             for (let i = 0; i < bytes.length - 16; i++) {
                 const isNam = bytes[i] === 0xA9 && bytes[i + 1] === 0x6E && bytes[i + 2] === 0x61 && bytes[i + 3] === 0x6D;
                 const isTitl = bytes[i] === 0x74 && bytes[i + 1] === 0x69 && bytes[i + 2] === 0x74 && bytes[i + 3] === 0x6C;
@@ -47,12 +70,17 @@ export const Metadata = {
                     for (let j = i + 4; j < Math.min(bytes.length - 8, i + 32); j++) {
                         if (bytes[j] === 0x64 && bytes[j + 1] === 0x61 && bytes[j + 2] === 0x74 && bytes[j + 3] === 0x61) {
                             const dataSize = (bytes[j - 4] << 24) | (bytes[j - 3] << 16) | (bytes[j - 2] << 8) | bytes[j - 1];
+                            const dataType = (bytes[j + 4] << 24) | (bytes[j + 5] << 16) | (bytes[j + 6] << 8) | bytes[j + 7];
+                            if (dataType !== 1 && dataType !== 2) continue;
                             const textStart = j + 12;
-                            const textLen = Math.min(dataSize > 16 ? dataSize - 16 : 256, bytes.length - textStart);
+                            const textLen = dataSize >= 16 ? Math.min(dataSize - 16, bytes.length - textStart) : 0;
                             if (textLen > 0 && textLen < 500) {
                                 const textBytes = bytes.subarray(textStart, textStart + textLen);
-                                const title = new TextDecoder('utf-8').decode(textBytes).replace(/[\x00-\x1F\x7F-\x9F]/g, '').trim();
-                                if (title.length > 0) return title;
+                                const decoded = dataType === 2
+                                    ? new TextDecoder('utf-16be').decode(textBytes)
+                                    : this.decodeUtf8Strict(textBytes);
+                                const title = this.sanitizeTitle(decoded);
+                                if (title) return title;
                             }
                         }
                     }
@@ -62,9 +90,18 @@ export const Metadata = {
         return null;
     },
 
+    isMkvContainer(bytes) {
+        return bytes.length >= 4 && bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3;
+    },
+
     parseMkvTitle(bytes) {
         try {
-            for (let i = 0; i < bytes.length - 6; i++) {
+            if (!this.isMkvContainer(bytes)) return null;
+            for (let i = 4; i < bytes.length - 6; i++) {
+                // Stop scanning once media Cluster (0x1F43B675) begins
+                if (bytes[i] === 0x1F && bytes[i + 1] === 0x43 && bytes[i + 2] === 0xB6 && bytes[i + 3] === 0x75) {
+                    break;
+                }
                 if (bytes[i] === 0x7B && bytes[i + 1] === 0xA9) {
                     let len = 0;
                     const lenByte = bytes[i + 2];
@@ -85,8 +122,8 @@ export const Metadata = {
                         const textStart = i + 2 + numBytes;
                         if (len > 0 && len < 500 && textStart + len <= bytes.length) {
                             const textBytes = bytes.subarray(textStart, textStart + len);
-                            const title = new TextDecoder('utf-8').decode(textBytes).replace(/[\x00-\x1F\x7F-\x9F]/g, '').trim();
-                            if (title.length > 0) return title;
+                            const title = this.sanitizeTitle(this.decodeUtf8Strict(textBytes));
+                            if (title) return title;
                         }
                     }
                 }

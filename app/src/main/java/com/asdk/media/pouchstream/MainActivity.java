@@ -41,6 +41,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -57,12 +58,20 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     private TextView tvServerUrl;
     private TextView tvSelectedFolder;
     private TextView tvStorageCapacity;
-    private LinearLayout layoutUrlContainer;
+    private TextView tvChipPort;
+    private TextView tvChipReadOnly;
+    private TextView tvChipAuth;
+    private TextView tvChipClients;
+    private TextView tvNetworkHint;
+    private TextView tvMediaPlayerHint;
+    private View cardOnboarding;
+    private View layoutUrlContainer;
     private LinearLayout layoutAdditionalUrls;
     private TextView tvAdditionalUrlsToggle;
     private ViewGroup mainContent;
     private Button btnCopyUrl;
     private Button btnOpenBrowser;
+    private Button btnShowQr;
     private Button btnChooseFolder;
     private Button btnToggleServer;
     private Button btnMediaPlayer;
@@ -117,8 +126,6 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         loadSavedPreferences();
         updateUiState(ServerService.isRunning(), ServerService.getServerUrl(), false);
         lastRunningState = ServerService.isRunning();
-        requestNotificationPermissionIfNeeded();
-        checkBatteryOptimization();
         handleIntent(getIntent());
     }
 
@@ -155,6 +162,13 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         tvServerUrl = findViewById(R.id.tvServerUrl);
         tvSelectedFolder = findViewById(R.id.tvSelectedFolder);
         tvStorageCapacity = findViewById(R.id.tvStorageCapacity);
+        tvChipPort = findViewById(R.id.tvChipPort);
+        tvChipReadOnly = findViewById(R.id.tvChipReadOnly);
+        tvChipAuth = findViewById(R.id.tvChipAuth);
+        tvChipClients = findViewById(R.id.tvChipClients);
+        tvNetworkHint = findViewById(R.id.tvNetworkHint);
+        tvMediaPlayerHint = findViewById(R.id.tvMediaPlayerHint);
+        cardOnboarding = findViewById(R.id.cardOnboarding);
         layoutUrlContainer = findViewById(R.id.layoutUrlContainer);
         layoutAdditionalUrls = findViewById(R.id.layoutAdditionalUrls);
         tvAdditionalUrlsToggle = findViewById(R.id.tvAdditionalUrlsToggle);
@@ -165,6 +179,7 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         }
         btnCopyUrl = findViewById(R.id.btnCopyUrl);
         btnOpenBrowser = findViewById(R.id.btnOpenBrowser);
+        btnShowQr = findViewById(R.id.btnShowQr);
         btnChooseFolder = findViewById(R.id.btnChooseFolder);
         btnToggleServer = findViewById(R.id.btnToggleServer);
         btnMediaPlayer = findViewById(R.id.btnMediaPlayer);
@@ -172,6 +187,13 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         defaultButtonTint = btnToggleServer.getBackgroundTintList();
 
         btnChooseFolder.setOnClickListener(v -> folderPickerLauncher.launch(selectedFolderUri));
+        btnShowQr.setOnClickListener(v -> showQrCodeDialog());
+        tvChipClients.setOnClickListener(v -> startActivity(new Intent(this, StatisticsActivity.class)));
+
+        TooltipCompat.setTooltipText(btnCopyUrl, getString(R.string.copy_url));
+        TooltipCompat.setTooltipText(btnOpenBrowser, getString(R.string.open_browser));
+        TooltipCompat.setTooltipText(btnShowQr, getString(R.string.menu_share_qr));
+        TooltipCompat.setTooltipText(btnChooseFolder, getString(R.string.select_folder));
 
         // The built-in player reads the shared folder directly, so it needs the
         // server running per the feature decision (dimmed/disabled otherwise).
@@ -212,10 +234,6 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             }
         });
 
-        // Small screen check: if screen width is less than 360dp, show "Open" instead of "Open Browser"
-        int screenWidthDp = getResources().getConfiguration().screenWidthDp;
-        btnOpenBrowser.setText(screenWidthDp < 360 ? R.string.open_short : R.string.open_browser);
-
         // Additional URLs toggle
         tvAdditionalUrlsToggle.setOnClickListener(v -> {
             additionalUrlsExpanded = !additionalUrlsExpanded;
@@ -237,7 +255,16 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             tvSelectedFolder.setText(getString(R.string.no_folder_selected));
         }
         updateStorageSummary();
+        updateOnboardingVisibility();
         // Do not call updateUiState here - let caller decide animate flag (prevents duplicate that cancels hide animation)
+    }
+
+    private void updateOnboardingVisibility() {
+        if (cardOnboarding == null) {
+            return;
+        }
+
+        cardOnboarding.setVisibility(selectedFolderUri == null ? View.VISIBLE : View.GONE);
     }
 
     private void updateStorageSummary() {
@@ -289,6 +316,7 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
 
             tvSelectedFolder.setText(fullPath);
             updateStorageSummary();
+            updateOnboardingVisibility();
             AppLogger.log("MainActivity", "Selected folder: " + fullPath);
             Toast.makeText(this, getString(R.string.toast_folder_selected, fullPath), Toast.LENGTH_SHORT).show();
 
@@ -307,6 +335,9 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
             folderPickerLauncher.launch(null);
             return;
         }
+
+        requestNotificationPermissionIfNeeded();
+        checkBatteryOptimization();
 
         // Tap feedback + animate status pulse for "Starting"
         btnToggleServer.animate().cancel();
@@ -401,7 +432,13 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
     @Override
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
-        if (id == R.id.action_qrcode) {
+        if (id == R.id.action_downloads) {
+            startActivity(new Intent(this, DownloadsActivity.class));
+            return true;
+        } else if (id == R.id.action_stats) {
+            startActivity(new Intent(this, StatisticsActivity.class));
+            return true;
+        } else if (id == R.id.action_qrcode) {
             showQrCodeDialog();
             return true;
         } else if (id == R.id.action_settings) {
@@ -623,8 +660,46 @@ public class MainActivity extends AppCompatActivity implements ServerService.Ser
         TransitionManager.beginDelayedTransition(mainContent, transition);
     }
 
+    private void updateStatusChips(boolean running, String url) {
+        if (tvChipPort != null) {
+            int port = running ? ServerService.getServerPort() : prefs.getInt(ServerService.KEY_PORT, 8080);
+            tvChipPort.setText(getString(R.string.chip_port_format, port));
+        }
+
+        if (tvChipReadOnly != null) {
+            boolean readOnly = prefs.getBoolean(ServerService.KEY_READ_ONLY, false);
+            tvChipReadOnly.setVisibility(readOnly ? View.VISIBLE : View.GONE);
+        }
+
+        if (tvChipAuth != null) {
+            boolean authEnabled = prefs.getBoolean(ServerService.KEY_AUTH_ENABLED, false);
+            tvChipAuth.setVisibility(authEnabled ? View.VISIBLE : View.GONE);
+        }
+
+        if (tvChipClients != null) {
+            if (running) {
+                int active = ServerStatsManager.getActiveClientsCount();
+                tvChipClients.setText(getString(R.string.chip_clients_format, active));
+            } else {
+                tvChipClients.setText(getString(R.string.chip_clients_view_stats));
+            }
+        }
+
+        if (tvNetworkHint != null) {
+            boolean offline = running && (TextUtils.isEmpty(url) || url.contains("127.0.0.1"));
+            tvNetworkHint.setVisibility(offline ? View.VISIBLE : View.GONE);
+        }
+    }
+
     private void updateUiState(boolean running, String url, boolean animate) {
         updateKeepAwake(running);
+        updateStatusChips(running, url);
+        int dotRes = running ? R.drawable.ic_widget_dot_running : R.drawable.ic_widget_dot_stopped;
+        androidx.core.widget.TextViewCompat.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                tvStatus, dotRes, 0, 0, 0);
+        if (tvMediaPlayerHint != null) {
+            tvMediaPlayerHint.setVisibility(running ? View.GONE : View.VISIBLE);
+        }
         if (running) {
             boolean wasVisible = layoutUrlContainer.getVisibility() == View.VISIBLE;
             tvStatus.setText(getString(R.string.server_running));

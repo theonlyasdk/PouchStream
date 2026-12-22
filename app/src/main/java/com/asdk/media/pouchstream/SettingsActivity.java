@@ -43,6 +43,8 @@ public class SettingsActivity extends AppCompatActivity {
     private TextView tvPrefAutoStartSummary;
     private TextView tvPrefReadOnlySummary;
     private TextView tvPrefKeepAwakeSummary;
+    private TextView tvPrefDlThreadsSummary;
+    private TextView tvPrefDlConcurrentSummary;
     private SwitchMaterial switchAutoStart;
     private SwitchMaterial switchReadOnly;
     private SwitchMaterial switchKeepAwake;
@@ -77,6 +79,7 @@ public class SettingsActivity extends AppCompatActivity {
         updateAuthSummary();
         updateReadOnlySummary();
         updateKeepAwakeSummary();
+        updateDownloaderSummaries();
     }
 
     private void initPreferences() {
@@ -89,6 +92,8 @@ public class SettingsActivity extends AppCompatActivity {
         tvPrefAutoStartSummary = findViewById(R.id.tvPrefAutoStartSummary);
         tvPrefReadOnlySummary = findViewById(R.id.tvPrefReadOnlySummary);
         tvPrefKeepAwakeSummary = findViewById(R.id.tvPrefKeepAwakeSummary);
+        tvPrefDlThreadsSummary = findViewById(R.id.tvPrefDlThreadsSummary);
+        tvPrefDlConcurrentSummary = findViewById(R.id.tvPrefDlConcurrentSummary);
         switchAutoStart = findViewById(R.id.switchAutoStart);
         switchReadOnly = findViewById(R.id.switchReadOnly);
         switchKeepAwake = findViewById(R.id.switchKeepAwake);
@@ -104,6 +109,30 @@ public class SettingsActivity extends AppCompatActivity {
 
         // Reset Folder
         findViewById(R.id.pref_clear_folder).setOnClickListener(v -> showResetFolderDialog());
+
+        // Media & Player settings
+        View prefMediaLibrary = findViewById(R.id.pref_media_library);
+        if (prefMediaLibrary != null) {
+            prefMediaLibrary.setOnClickListener(v ->
+                    startActivity(new Intent(this, MediaSettingsActivity.class)));
+        }
+
+        View prefVideoPlayer = findViewById(R.id.pref_video_player);
+        if (prefVideoPlayer != null) {
+            prefVideoPlayer.setOnClickListener(v ->
+                    startActivity(new Intent(this, PlayerSettingsActivity.class)));
+        }
+
+        // Downloader settings
+        View prefDlThreads = findViewById(R.id.pref_dl_threads);
+        if (prefDlThreads != null) {
+            prefDlThreads.setOnClickListener(v -> showDlThreadsSliderDialog());
+        }
+
+        View prefDlConcurrent = findViewById(R.id.pref_dl_concurrent);
+        if (prefDlConcurrent != null) {
+            prefDlConcurrent.setOnClickListener(v -> showDlConcurrentSliderDialog());
+        }
 
         // Autostart
         View prefAutoStart = findViewById(R.id.pref_auto_start);
@@ -179,6 +208,61 @@ public class SettingsActivity extends AppCompatActivity {
         super.onResume();
         updateBatterySummary();
         updateAuthSummary();
+    }
+
+    private void updateDownloaderSummaries() {
+        if (tvPrefDlThreadsSummary != null) {
+            tvPrefDlThreadsSummary.setText(getString(
+                    R.string.settings_dl_threads_summary, DownloadPrefs.getDefaultThreads(this)));
+        }
+        if (tvPrefDlConcurrentSummary != null) {
+            tvPrefDlConcurrentSummary.setText(getString(
+                    R.string.settings_dl_concurrent_summary, DownloadPrefs.getMaxConcurrent(this)));
+        }
+    }
+
+    private void showDlThreadsSliderDialog() {
+        showSliderDialog(R.string.settings_dl_threads, 1, 8,
+                DownloadPrefs.getDefaultThreads(this), R.string.downloads_threads_value,
+                val -> {
+                    DownloadPrefs.setDefaultThreads(this, val);
+                    updateDownloaderSummaries();
+                });
+    }
+
+    private void showDlConcurrentSliderDialog() {
+        showSliderDialog(R.string.settings_dl_concurrent, 1, 5,
+                DownloadPrefs.getMaxConcurrent(this), R.string.downloads_concurrent_value,
+                val -> {
+                    DownloadPrefs.setMaxConcurrent(this, val);
+                    updateDownloaderSummaries();
+                });
+    }
+
+    private interface IntConsumer {
+        void accept(int value);
+    }
+
+    private void showSliderDialog(int titleRes, int min, int max, int current,
+            int formatRes, IntConsumer onSave) {
+        View view = getLayoutInflater().inflate(R.layout.dialog_slider_pref, null);
+        TextView tvVal = view.findViewById(R.id.tv_slider_value);
+        com.google.android.material.slider.Slider slider =
+                view.findViewById(R.id.slider_pref_value);
+        slider.setValueFrom((float) min);
+        slider.setValueTo((float) max);
+        slider.setStepSize(1f);
+        slider.setValue((float) current);
+        tvVal.setText(getString(formatRes, current));
+        slider.addOnChangeListener((s, value, fromUser) ->
+                tvVal.setText(getString(formatRes, Math.round(value))));
+
+        new AlertDialog.Builder(this)
+                .setTitle(titleRes)
+                .setView(view)
+                .setPositiveButton(R.string.save, (d, w) -> onSave.accept(Math.round(slider.getValue())))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void updateBatterySummary() {

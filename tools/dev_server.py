@@ -653,6 +653,7 @@ class PouchRequestHandler(BaseHTTPRequestHandler):
                 "ip": self.client_address[0],
                 "hostname": self.client_address[0],
                 "device": "Dev Browser",
+                "userAgent": self.headers.get("User-Agent", ""),
                 "isActive": True,
                 "isBlocked": False,
                 "lastSeenAgoSeconds": 0,
